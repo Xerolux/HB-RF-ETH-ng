@@ -1350,6 +1350,9 @@ test('settings save/discard state follows the edited form immediately', async ({
   await hostname.fill('saved-host')
   await expect(footer).toBeVisible()
   await footer.locator('.save-btn').click()
+  // Both buttons are disabled while the request is in flight, so that state
+  // cannot stand for "saved": wait for the recorded request itself.
+  await expect.poll(() => postUrls.length).toBe(1)
   await expect(footer).toBeVisible()
   await expect(footer.locator('.discard-btn')).toBeDisabled()
   await expect(footer.locator('.save-btn')).toBeDisabled()
