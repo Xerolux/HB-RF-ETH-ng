@@ -511,7 +511,7 @@ onMounted(async () => {
 .header-text h2 { margin:2px 0 0; font-size:var(--fs-lg); font-weight:var(--font-weight-semibold); }
 .header-text p { margin:.35rem 0 0; color:var(--color-text-secondary); }
 .card-body { padding:var(--card-padding); display:flex; flex-direction:column; gap:var(--space-4); }
-.kicker { color:var(--color-primary-strong); font-size: var(--fs-2xs); font-weight:var(--font-weight-heavy); text-transform:uppercase; letter-spacing:.04em; }
+.kicker { color:var(--color-primary-text-strong); font-size: var(--fs-2xs); font-weight:var(--font-weight-heavy); text-transform:uppercase; letter-spacing:.04em; }
 .muted-text { margin:0; color:var(--color-text-secondary); }
 .actions { display:flex; flex-wrap:wrap; gap:var(--space-3); }
 .action-btn { display:inline-flex; gap:var(--space-2); align-items:center; text-decoration:none; }

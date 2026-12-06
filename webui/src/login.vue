@@ -413,7 +413,7 @@ const loginClick = async () => {
 
 .reset-countdown {
   font-weight: var(--font-weight-bold);
-  color: var(--color-primary) !important;
+  color: var(--color-primary-text) !important;
 }
 
 .reset-actions {
@@ -505,7 +505,7 @@ const loginClick = async () => {
   align-self: center;
   border: 0;
   background: transparent;
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   font-weight: var(--font-weight-bold);
   padding: var(--space-1) var(--space-2);
 }

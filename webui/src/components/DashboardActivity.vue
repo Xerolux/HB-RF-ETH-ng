@@ -4,7 +4,7 @@
   <div class="history-grid">
 <div v-for="metric in metrics" :key="metric.key" class="history-metric" :class="metric.key">
     <div class="history-label"><span>{{ t(metric.label) }}</span><strong>{{ latest(metric.key) }}</strong></div>
-    <svg v-if="samples.length > 1" viewBox="0 0 600 100" preserveAspectRatio="none" role="img" :aria-label="`${t(metric.label)}: ${latest(metric.key)}`"><path class="history-guide" d="M0 25H600 M0 50H600 M0 75H600" /><polyline :points="points(metric.key)" /></svg>
+    <svg v-if="samples.length > 1" viewBox="0 0 600 100" preserveAspectRatio="none" role="img" :aria-label="`${accessibleLabel(metric.label)}: ${latest(metric.key)}`"><path class="history-guide" d="M0 25H600 M0 50H600 M0 75H600" /><polyline :points="points(metric.key)" /></svg>
     <div v-else class="history-empty">{{ t('dashboard.collecting') }}</div>
     <div class="history-scale"><span>{{ formatTime(samples[0]) }}</span><span>0–100%</span><span>{{ formatTime(samples.at(-1)) }}</span></div>
   </div>
@@ -16,6 +16,9 @@ import { useI18n } from 'vue-i18n'
 const props = defineProps({ samples: { type: Array, default: () => [] } })
 const { t, locale } = useI18n()
 const metrics = [{ key: 'cpu', label: 'sysinfo.cpuUsage' }, { key: 'memory', label: 'sysinfo.memoryUsage' }]
+// The memory label carries a soft hyphen for the narrow summary cards; it has
+// no place in an accessible name.
+const accessibleLabel = key => t(key).replace(/\u00AD/g, '')
 const clamp = value => Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0
 const latest = key => Number.isFinite(props.samples.at(-1)?.[key]) ? `${Math.round(clamp(props.samples.at(-1)[key]))}%` : '—'
 const points = key => {
@@ -31,7 +34,7 @@ const formatTime = sample => sample ? new Date(sample.time).toLocaleTimeString(l
 .history-heading h2 { font-size: var(--fs-md); margin: 0; }
 .history-heading p { color: var(--color-text-secondary); font-size: var(--fs-xs); margin: var(--space-2) 0 var(--space-4); }
 .history-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
-.history-metric { min-width: 0; color: var(--color-primary); }
+.history-metric { min-width: 0; color: var(--color-primary-text); }
 .history-metric.memory { color: var(--color-success); }
 .history-label { font-size: var(--fs-sm); }
 .history-label > span, .history-scale { color: var(--color-text-secondary); }

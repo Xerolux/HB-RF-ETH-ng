@@ -1,7 +1,11 @@
-import { Teleport, defineComponent, h, onBeforeUnmount, watch } from 'vue'
+import { Teleport, defineComponent, getCurrentInstance, h, onBeforeUnmount, watch } from 'vue'
 import { lockBodyScroll, unlockBodyScroll } from '../composables/useBodyScrollLock'
 
 const classList = (...values) => values.flat().filter(Boolean)
+
+// BAlert and BModal render their own close and cancel buttons. The labels come
+// from the app's translator, so they follow the active language as well.
+const appTranslate = () => getCurrentInstance().appContext.config.globalProperties.$t
 
 export const BButton = defineComponent({
   name: 'BButton', inheritAttrs: false,
@@ -23,13 +27,14 @@ export const BAlert = defineComponent({
   props: { variant: { type: String, default: 'info' }, modelValue: { type: Boolean, default: undefined }, show: { type: Boolean, default: true }, dismissible: Boolean, fade: Boolean },
   emits: ['update:modelValue'],
   setup(props, { attrs, slots, emit }) {
+    const t = appTranslate()
     return () => {
       const visible = props.modelValue === undefined ? props.show !== false : props.modelValue !== false
       if (!visible) return null
       return h('div', { ...attrs, role: 'alert', class: classList('alert', `alert-${props.variant}`, 'show', attrs.class) }, [
         slots.default?.(),
         props.dismissible ? h('button', {
-          type: 'button', class: 'btn-close', 'aria-label': 'Schließen',
+          type: 'button', class: 'btn-close', 'aria-label': t('common.close'),
           onClick: () => emit('update:modelValue', false)
         }) : null
       ])
@@ -149,7 +154,8 @@ export const BModal = defineComponent({
     // the "modal blocks the page" bug where modals with only
     // ok-title/cancel-title props previously rendered NO buttons at all.
     okTitle: { type: String, default: 'OK' },
-    cancelTitle: { type: String, default: 'Abbrechen' },
+    // Without an explicit title the Cancel button is named in the active language.
+    cancelTitle: { type: String, default: undefined },
     okVariant: { type: String, default: 'primary' },
     cancelVariant: { type: String, default: 'secondary' },
     okOnly: Boolean,
@@ -167,6 +173,7 @@ export const BModal = defineComponent({
   },
   emits: ['update:modelValue', 'hide', 'shown', 'ok', 'cancel'],
   setup(props, { attrs, slots, emit }) {
+    const t = appTranslate()
     // Drive ALL body locking through the shared useBodyScrollLock composable
     // (single depth counter) so a BModal opened over the mobile menu — or vice
     // versa — releases the lock cleanly when the inner one closes. The
@@ -250,7 +257,7 @@ export const BModal = defineComponent({
           class: classList('btn', `btn-${props.cancelVariant}`),
           disabled: props.cancelDisabled,
           onClick: triggerCancel
-        }, props.cancelTitle),
+        }, props.cancelTitle ?? t('common.cancel')),
         h('button', {
           type: 'button',
           class: classList('btn', `btn-${props.okVariant}`),
@@ -265,7 +272,7 @@ export const BModal = defineComponent({
       }, [h('div', { class: dialogClass }, [h('div', { class: classList('modal-content', props.contentClass) }, [
         props.hideHeader ? null : h('div', { class: classList('modal-header', props.headerClass) }, [
           h('h5', { class: classList('modal-title', props.titleClass) }, slots.title?.() || props.title || ''),
-          props.hideHeaderClose ? null : h('button', { type: 'button', class: 'btn-close', 'aria-label': 'Schließen', onClick: triggerCancel })
+          props.hideHeaderClose ? null : h('button', { type: 'button', class: 'btn-close', 'aria-label': t('common.close'), onClick: triggerCancel })
         ]),
         h('div', { class: classList('modal-body', props.bodyClass) }, slots.default?.()),
         props.hideFooter ? null : h('div', { class: classList('modal-footer', props.footerClass) }, slots.footer?.() || defaultFooter())

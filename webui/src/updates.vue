@@ -123,7 +123,7 @@ const isActive = (tab) => {
 }
 
 .segment-btn.active .segment-icon {
-  color: var(--color-primary-strong);
+  color: var(--color-primary-text-strong);
   background: var(--color-primary-soft);
 }
 

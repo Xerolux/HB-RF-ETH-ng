@@ -397,7 +397,9 @@ export default {
     // explicitly and does not mix time and reason (Korrekturauftrag §1.5).
     resetReason: 'Neustartgrund',
     cpuUsage: 'CPU Auslastung',
-    memoryUsage: 'Speicherauslastung',
+    // Soft hyphen (\u00AD): the narrow summary-card label wraps as
+    // "Speicher-Auslastung" instead of leaving a single letter on line two.
+    memoryUsage: 'Speicher\u00ADauslastung',
     ethernetStatus: 'Ethernet-Verbindung',
     rawUartRemoteAddress: 'Verbunden mit CCU',
     localIP: 'IPv4-Adresse',

@@ -212,9 +212,10 @@
                 {{ t('settings.showExperimentalWarning') }}
               </BAlert>
               <div class="switch-row">
-                <label class="switch-label">{{ t('settings.showExperimental') }}</label>
+                <label class="switch-label" for="settings-experimental">{{ t('settings.showExperimental') }}</label>
                 <div class="form-check form-switch">
                   <input
+                    id="settings-experimental"
                     class="form-check-input"
                     type="checkbox"
                     role="switch"
@@ -255,9 +256,9 @@
 
               <div class="form-group mb-3">
                 <div class="switch-row">
-                  <label class="switch-label">{{ t('settings.dhcp') }}</label>
+                  <label class="switch-label" for="settings-dhcp">{{ t('settings.dhcp') }}</label>
                   <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" v-model="useDHCP">
+                    <input id="settings-dhcp" class="form-check-input" type="checkbox" v-model="useDHCP">
                   </div>
                 </div>
               </div>
@@ -311,9 +312,9 @@
             <div class="card-body">
               <div class="form-group">
                 <div class="switch-row">
-                  <label class="switch-label">{{ t('settings.enableIPv6') }}</label>
+                  <label class="switch-label" for="settings-ipv6">{{ t('settings.enableIPv6') }}</label>
                   <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" v-model="enableIPv6">
+                    <input id="settings-ipv6" class="form-check-input" type="checkbox" v-model="enableIPv6">
                   </div>
                 </div>
               </div>
@@ -657,7 +658,7 @@
 
     <!-- Floating Action Bar for Save -->
     <Transition name="slide-up">
-      <div v-if="loadedSnapshot || showError" class="floating-footer">
+      <div v-if="loadedSnapshot || showError" class="floating-footer" :class="{ idle: !hasUnsavedChanges && !showError }">
         <div class="footer-container">
           <BAlert
             variant="danger"
@@ -2210,6 +2211,14 @@ hr {
 
   .floating-footer {
     padding: var(--spacing-sm) var(--spacing-md);
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.3s;
+  }
+
+  /* Stacked as two large rows the bar covers a fifth of the screen: it only
+     steps in once there is something to save or an error to show. */
+  .floating-footer.idle {
+    transform: translateY(100%);
+    visibility: hidden;
   }
 
   .footer-container {

@@ -971,6 +971,30 @@ test('settings and system actions do not overflow a mobile viewport', async ({ p
   )).toBe(true)
 })
 
+test('a phone hides the settings save bar while there is nothing to save', async ({ page }) => {
+  // Stacked as two large rows the bar covered the lower fifth of the screen
+  // for good, although both of its buttons were disabled.
+  await page.setViewportSize({ width: 375, height: 740 })
+  await page.route('**/settings.json**', route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({ settings })
+  }))
+
+  await page.goto(`${BASE_URL}/settings?tab=network`)
+  const hostname = page.locator('label.form-label').filter({ hasText: /^Hostname$/ }).locator('..').locator('input')
+  const bar = page.locator('.floating-footer')
+  await expect(hostname).toHaveValue('hb-rf-eth')
+  await expect(bar).toBeHidden()
+
+  // The first edit slides the bar in; discarding the edit hides it again.
+  await hostname.fill('changed-host')
+  await expect(bar).toBeVisible()
+  await expect(bar.locator('.save-btn')).toBeEnabled()
+  await bar.locator('.discard-btn').click()
+  await expect(hostname).toHaveValue('hb-rf-eth')
+  await expect(bar).toBeHidden()
+})
+
 test('network ping sends authentication and shows structured results', async ({ page }) => {
   await page.route('**/settings.json**', route => route.fulfill({
     contentType: 'application/json',
@@ -2181,6 +2205,72 @@ test('the login error banner can be dismissed', async ({ page }) => {
   await expect(page.locator('.login-alert')).toHaveCount(0)
 })
 
+// Visible buttons, links and switches without an accessible name: neither
+// aria-label, aria-labelledby or title, nor a wrapping or `for`-bound label,
+// nor any element text names them.
+const unnamedTriggers = () => [...document.querySelectorAll('button, a[href], input[type="checkbox"], input[type="radio"]')]
+  .filter(el => {
+    const { width, height } = el.getBoundingClientRect()
+    return width > 0 && height > 0 && getComputedStyle(el).visibility !== 'hidden'
+  })
+  .filter(el => {
+    if (el.getAttribute('aria-label')?.trim() || el.getAttribute('title')?.trim()) return false
+    const reference = el.getAttribute('aria-labelledby')
+    if (reference && document.getElementById(reference)?.textContent.trim()) return false
+    if ([...(el.labels || [])].some(label => label.textContent.trim())) return false
+    return !el.textContent.trim()
+  })
+  .map(el => `${el.tagName.toLowerCase()}${el.type ? `[${el.type}]` : ''}.${String(el.className).split(' ').slice(0, 2).join('.')}`)
+
+test('switches and icon-only buttons carry an accessible name', async ({ page }) => {
+  // A switch next to a loose label and an icon-only button were announced as
+  // an unnamed checkbox or button.
+  const respond = data => route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) })
+  await page.route('**/settings.json**', respond({ settings }))
+  await page.route('**/api/monitoring', respond({
+    checkmk: { enabled: true, port: 6556, allowedHosts: '' },
+    mqtt: {
+      enabled: true, tlsEnable: true, tlsSkipVerify: false, haDiscoveryEnabled: true, commandEnabled: true
+    },
+    prometheus: { enabled: true, port: 9100 },
+    syslog: { enabled: true, server: '' },
+    notify: { enabled: true, channels: 3, eventMask: 0xfff, eventMaskSupported: 0xfff }
+  }))
+
+  const cases = [
+    ['/settings', 1280], ['/settings?tab=network', 1280], ['/monitoring', 1280],
+    ['/systemlog', 1280], ['/updates/firmware', 1280], ['/diagnostics', 1280], ['/', 375]
+  ]
+  for (const [route, width] of cases) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(`${BASE_URL}${route}`)
+    await page.waitForTimeout(800)
+    expect(await page.evaluate(unnamedTriggers), route).toEqual([])
+  }
+
+  // The open phone navigation adds its own close button.
+  await page.locator('.mobile-menu-toggle').click()
+  await expect(page.locator('.mobile-panel')).toBeVisible()
+  expect(await page.evaluate(unnamedTriggers)).toEqual([])
+})
+
+test('the dismiss button of an alert is named in the active language', async ({ page }) => {
+  // BAlert rendered the German "Schließen" as the accessible name of its close
+  // button into every language.
+  await page.route('**/login.json', route => route.fulfill({
+    status: 401, contentType: 'application/json', body: JSON.stringify({ isAuthenticated: false })
+  }))
+  await page.goto(`${BASE_URL}/login`)
+  await page.fill('input[name="username"]', 'admin')
+  await page.fill('input[type="password"]', 'Wrong123')
+  await page.click('.login-btn')
+
+  const dismiss = page.locator('.login-alert').getByRole('button', { name: 'Close', exact: true })
+  await expect(dismiss).toBeVisible()
+  await dismiss.click()
+  await expect(page.locator('.login-alert')).toHaveCount(0)
+})
+
 test('a login lockout is named instead of reported as wrong credentials', async ({ page }) => {
   await page.route('**/login.json', route => route.fulfill({
     status: 429, contentType: 'application/json',
@@ -2484,4 +2574,222 @@ test('leaving during the install request does not restart status polling', async
   releaseInstall()
   await page.waitForTimeout(2500)
   expect(reads).toBe(settledReads)
+})
+
+// WCAG contrast of an element's text against the first opaque background
+// behind it; for a selector with several matches the lowest ratio is returned.
+const contrastOf = (selectors) => `(() => {
+  // Accepts rgb()/rgba() and the color(srgb ...) form browsers report for
+  // derived colors such as color-mix().
+  const parse = c => {
+    const rgb = c.match(/^rgba?\\(([^)]+)\\)$/)
+    if (rgb) {
+      const p = rgb[1].split(/[ ,/]+/).filter(Boolean).map(Number)
+      return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }
+    }
+    const srgb = c.match(/^color\\(srgb ([^)]+)\\)$/)
+    if (srgb) {
+      const p = srgb[1].trim().split(/[\\s/]+/).map(Number)
+      return { r: p[0] * 255, g: p[1] * 255, b: p[2] * 255, a: p.length > 3 ? p[3] : 1 }
+    }
+    return null
+  }
+  const lum = c => {
+    const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b)
+  }
+  const background = el => {
+    const stack = []
+    for (let e = el; e; e = e.parentElement) {
+      const c = parse(getComputedStyle(e).backgroundColor)
+      if (c && c.a > 0) { stack.push(c); if (c.a >= 0.99) break }
+    }
+    let base = { r: 255, g: 255, b: 255 }
+    if (stack.length) base = stack.pop()
+    for (const c of stack.reverse()) {
+      base = { r: c.r * c.a + base.r * (1 - c.a), g: c.g * c.a + base.g * (1 - c.a), b: c.b * c.a + base.b * (1 - c.a) }
+    }
+    return base
+  }
+  return ${JSON.stringify(selectors)}.map(selector => {
+    const elements = [...document.querySelectorAll(selector)]
+    const ratios = elements.map(el => {
+      const [hi, lo] = [lum(parse(getComputedStyle(el).color)), lum(background(el))].sort((a, b) => b - a)
+      return (hi + 0.05) / (lo + 0.05)
+    })
+    return { selector, count: elements.length, ratio: ratios.length ? Math.min(...ratios) : null }
+  })
+})()`
+
+test('the idle-only install switch keeps its label and help text apart', async ({ page }) => {
+  // The shared .form-switch is a right-aligned row for the toggle alone. With
+  // the label and the help text inside that row the label was squeezed between
+  // both into a three-line column.
+  const respond = data => route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) })
+  await page.route('**/api/update/config**', respond({
+    mode: 'notify', channel: 'stable', intervalHours: 24, windowStart: 3, windowLength: 2, idleOnly: true
+  }))
+  await page.route('**/api/update/status**', respond(idleUpdateStatus()))
+  await page.goto(`${BASE_URL}/updates/firmware`)
+
+  const toggle = page.getByRole('switch', { name: 'Install only with a quiet CCU session' })
+  await expect(toggle).toBeVisible()
+  const layout = () => toggle.evaluate(input => {
+    const label = document.querySelector(`label[for="${input.id}"]`)
+    const help = [...input.closest('[data-testid="auto-update-card"]').querySelectorAll('.form-text')]
+      .find(el => el.textContent.includes('5 minutes'))
+    const box = el => el.getBoundingClientRect()
+    const centre = el => box(el).top + box(el).height / 2
+    const lines = el => Math.round(box(el).height / (parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.5))
+    return {
+      labelLines: lines(label),
+      helpBelowLabel: box(help).top >= box(label).bottom - 1,
+      sameRow: Math.abs(centre(input) - centre(label)) < box(input).height
+    }
+  })
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  expect(await layout()).toEqual({ labelLines: 1, helpBelowLabel: true, sameRow: true })
+
+  // A phone keeps the label next to the switch and wraps it to two lines at most.
+  await page.setViewportSize({ width: 375, height: 900 })
+  const mobile = await layout()
+  expect(mobile.labelLines).toBeLessThanOrEqual(2)
+  expect(mobile.helpBelowLabel).toBe(true)
+})
+
+// Line breaks in the middle of a word: positions where the text continues on
+// the next line although the character before the break is neither a space
+// nor a hyphen (the soft hyphen U+00AD included).
+async function midWordWraps(locator) {
+  return locator.evaluate(el => {
+    const allowed = ' ' + '-' + String.fromCharCode(173)
+    const wraps = []
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const range = document.createRange()
+      let previous = null
+      for (let i = 0; i < node.data.length; i++) {
+        range.setStart(node, i); range.setEnd(node, i + 1)
+        // Chrome reports the hyphen glyph of a soft-hyphen break together with
+        // the first character of the next line: the lowest glyph rect is the
+        // character's own.
+        const glyph = [...range.getClientRects()].filter(rect => rect.width > 0).pop()
+        if (!glyph) continue
+        const { top, left } = glyph
+        if (previous && top > previous.top && left < previous.left && !allowed.includes(node.data[i - 1])) {
+          wraps.push(`${node.data.slice(i - 8, i)}|${node.data.slice(i, i + 6)}`)
+        }
+        previous = { top, left }
+      }
+    }
+    return wraps
+  })
+}
+
+test('the German summary-card labels wrap only at word boundaries', async ({ page }) => {
+  // Next to the sidebar the cards are narrow and "Speicherauslastung" did not
+  // fit its column: the anywhere-wrap left a single orphaned letter.
+  await page.addInitScript(() => localStorage.setItem('locale', 'de'))
+  await page.goto(`${BASE_URL}/`)
+  await page.evaluate(() => document.fonts.ready)
+
+  for (const width of [1440, 1100]) {
+    await page.setViewportSize({ width, height: 900 })
+    const labels = page.locator('.metric-label')
+    await expect(labels).toHaveCount(4)
+    for (let index = 0; index < 4; index++) {
+      expect(await midWordWraps(labels.nth(index)), `${width}px, label ${index}`).toEqual([])
+    }
+  }
+})
+
+test('the event journal description keeps room for its words on a phone', async ({ page }) => {
+  // The refresh button shared the header row with the description and left it
+  // a 120px column, too narrow for "Absturzereignisse".
+  await page.addInitScript(() => localStorage.setItem('locale', 'de'))
+  await page.setViewportSize({ width: 375, height: 760 })
+  await page.goto(`${BASE_URL}/diagnostics`)
+
+  const description = page.locator('.stat-card', { hasText: 'Letzte Ereignisse' }).locator('.header-text p')
+  await expect(description).toContainText('Absturzereignisse')
+  // The wrap positions are only final once the web font is in.
+  await page.evaluate(() => document.fonts.ready)
+  expect(await midWordWraps(description)).toEqual([])
+})
+
+test('the header update chip stays readable on its accent fill', async ({ page }) => {
+  // The generic New Design link colour overrode the chip's white label, so the
+  // text took the accent colour on the accent fill (1:1 in light mode).
+  const respond = data => route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) })
+  await page.route('**/api/**', respond({}))
+  await page.route('**/api/update/status**', respond(idleUpdateStatus({
+    state: 'installing', install: { state: 'installing', target: 'firmware', progress: 40 }
+  })))
+
+  for (const scheme of ['light', 'dark']) {
+    await page.addInitScript(value => { localStorage.setItem('theme', value); localStorage.setItem('primaryColor', '#2F8B57') }, scheme)
+    await page.goto(`${BASE_URL}/updates/firmware`)
+    const chip = page.locator('.ota-chip')
+    await expect(chip).toContainText('OTA')
+    // White on the accent is the pair the primary buttons use as well.
+    const [result] = await page.evaluate(contrastOf(['.ota-chip']))
+    expect(result.count, scheme).toBe(1)
+    expect(result.ratio, scheme).toBeGreaterThanOrEqual(3)
+  }
+})
+
+test('dark mode keeps accent-coloured text readable', async ({ page }) => {
+  // The accent tokens are tuned for fills and light surfaces. Used as text on
+  // the dark panels they fell to 1.5:1 for section chips and active tabs.
+  await page.addInitScript(() => { localStorage.setItem('theme', 'dark'); localStorage.setItem('primaryColor', '#2F8B57') })
+  const respond = data => route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) })
+  await page.route('**/api/**', respond({}))
+  await page.route('**/settings.json**', respond({ settings }))
+  await page.route('**/api/update/config**', respond({ mode: 'notify', channel: 'stable' }))
+  await page.route('**/api/monitoring', respond({
+    checkmk: { enabled: true, port: 6556, allowedHosts: '' }, mqtt: { enabled: false }
+  }))
+
+  const readable = async (route, selectors) => {
+    await page.goto(`${BASE_URL}${route}`)
+    await page.waitForTimeout(1200)
+    return (await page.evaluate(contrastOf(selectors)))
+      .filter(result => result.count === 0 || result.ratio < 4.5)
+      .map(result => `${route} ${result.selector}: ${result.count} matches, ${result.ratio && result.ratio.toFixed(2)}:1`)
+  }
+
+  // Third element: settings the route needs to render the state in question.
+  const cases = [
+    ['/', ['.hero-eyebrow', '.metric-value']],
+    ['/login', ['.forgot-link']],
+    ['/settings', ['.hero-eyebrow', '.segment-btn.active']],
+    ['/settings?tab=time', ['.source-card.active .source-label']],
+    ['/settings?tab=network', ['.mode-btn.active'], { ...settings, enableIPv6: true }],
+    ['/settings?tab=design', ['.scheme-option.active']],
+    ['/updates/firmware', ['.kicker', '.segment-btn.active']],
+    ['/monitoring', ['.diag-test-btn']],
+    ['/diagnostics', ['.kicker', '.btn-outline-secondary']],
+    ['/settings?tab=backup', ['.action-tile.system-action[href="/recovery"] h4']]
+  ]
+  const failures = []
+  for (const [route, selectors, override] of cases) {
+    if (override) await page.route('**/settings.json**', respond({ settings: override }))
+    failures.push(...await readable(route, selectors))
+  }
+
+  // States that only appear while an update runs or a password reset is open.
+  await page.route('**/api/update/status**', respond(idleUpdateStatus({
+    state: 'installing', install: { state: 'downloading', target: 'firmware', progress: 40 }
+  })))
+  failures.push(...await readable('/updates/firmware', ['.install-steps .current', '.install-steps .current .step-marker']))
+  await page.route('**/api/password-reset/start', respond({ success: true, expiresIn: 90 }))
+  await page.goto(`${BASE_URL}/login`)
+  await page.locator('.forgot-link').click()
+  await expect(page.locator('.reset-countdown')).toBeVisible()
+  failures.push(...(await page.evaluate(contrastOf(['.reset-countdown'])))
+    .filter(result => result.ratio < 4.5)
+    .map(result => `/login .reset-countdown: ${result.ratio.toFixed(2)}:1`))
+
+  expect(failures).toEqual([])
 })

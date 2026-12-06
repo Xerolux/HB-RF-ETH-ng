@@ -237,7 +237,7 @@ const saveColor = (event) => themeStore.setPrimaryColor(event.target.value, true
 .card-heading p { color: var(--color-text-secondary); margin-top: 4px; }
 .scheme-selector { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .scheme-option { border: 1px solid var(--color-border); background: var(--color-bg-alt); color: var(--color-text); border-radius: var(--radius-md); min-height: 88px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); cursor: pointer; }
-.scheme-option.active { border-color: var(--color-primary); color: var(--color-primary); background: var(--color-primary-soft); box-shadow: inset 0 0 0 1px var(--color-primary); }
+.scheme-option.active { border-color: var(--color-primary-text); color: var(--color-primary-text); background: var(--color-primary-soft); box-shadow: inset 0 0 0 1px var(--color-primary-text); }
 .color-presets { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 20px; }
 .color-preset { width: 46px; height: 46px; border-radius: 50%; border: 4px solid var(--color-surface); box-shadow: 0 0 0 1px var(--color-border-strong); cursor: pointer; }
 .color-preset.active { box-shadow: 0 0 0 3px var(--color-text), 0 0 0 5px var(--color-surface); }

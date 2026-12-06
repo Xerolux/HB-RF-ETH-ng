@@ -68,10 +68,10 @@
       <div class="card-header">
         <div class="header-content">
           <div class="header-icon bg-danger-light text-danger"><AppIcon name="search" /></div>
-          <h3>{{ t('monitoring.checkmk.title') }}</h3>
+          <h3 id="monitoring-checkmk-title">{{ t('monitoring.checkmk.title') }}</h3>
         </div>
         <div class="form-check form-switch">
-          <input class="form-check-input" type="checkbox" v-model="checkmkConfig.enabled">
+          <input class="form-check-input" type="checkbox" v-model="checkmkConfig.enabled" aria-labelledby="monitoring-checkmk-title">
         </div>
       </div>
 
@@ -97,10 +97,10 @@
       <div class="card-header">
         <div class="header-content">
           <div class="header-icon bg-success-light text-success"><AppIcon name="activity" /></div>
-          <h3>{{ t('monitoring.mqtt.title') }}</h3>
+          <h3 id="monitoring-mqtt-title">{{ t('monitoring.mqtt.title') }}</h3>
         </div>
         <div class="form-check form-switch">
-          <input class="form-check-input" type="checkbox" v-model="mqttConfig.enabled">
+          <input class="form-check-input" type="checkbox" v-model="mqttConfig.enabled" aria-labelledby="monitoring-mqtt-title">
         </div>
       </div>
 
@@ -138,20 +138,20 @@
               <div class="tls-section">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                   <div>
-                    <h4>{{ t('monitoring.mqtt.tls.title') }}</h4>
+                    <h4 id="monitoring-mqtt-tls-title">{{ t('monitoring.mqtt.tls.title') }}</h4>
                     <div class="form-text mb-0">{{ t('monitoring.mqtt.tls.enableHelp') }}</div>
                   </div>
                   <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" v-model="mqttConfig.tlsEnable">
+                    <input class="form-check-input" type="checkbox" v-model="mqttConfig.tlsEnable" aria-labelledby="monitoring-mqtt-tls-title">
                   </div>
                 </div>
 
                 <Transition name="expand">
                   <div v-if="mqttConfig.tlsEnable">
                     <div class="d-flex justify-content-between align-items-center mt-3 mb-2">
-                      <label class="form-label mb-0">{{ t('monitoring.mqtt.tls.skipVerify') }}</label>
+                      <label class="form-label mb-0" for="mqtt-tls-skip-verify">{{ t('monitoring.mqtt.tls.skipVerify') }}</label>
                       <div class="form-check form-switch">
-                        <input class="form-check-input" type="checkbox" v-model="mqttConfig.tlsSkipVerify">
+                        <input id="mqtt-tls-skip-verify" class="form-check-input" type="checkbox" v-model="mqttConfig.tlsSkipVerify">
                       </div>
                     </div>
 
@@ -253,9 +253,9 @@
 
             <div class="col-12 mt-4">
               <div class="d-flex justify-content-between align-items-center mb-2">
-                <label class="form-label mb-0">{{ t('monitoring.mqtt.haDiscoveryEnabled') }}</label>
+                <label class="form-label mb-0" for="mqtt-ha-discovery">{{ t('monitoring.mqtt.haDiscoveryEnabled') }}</label>
                 <div class="form-check form-switch">
-                  <input class="form-check-input" type="checkbox" v-model="mqttConfig.haDiscoveryEnabled">
+                  <input id="mqtt-ha-discovery" class="form-check-input" type="checkbox" v-model="mqttConfig.haDiscoveryEnabled">
                 </div>
               </div>
 
@@ -272,11 +272,11 @@
               <div class="command-section">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                   <div>
-                    <h4>{{ t('monitoring.mqtt.commands.title') }}</h4>
+                    <h4 id="monitoring-mqtt-commands-title">{{ t('monitoring.mqtt.commands.title') }}</h4>
                     <div class="form-text mb-0">{{ t('monitoring.mqtt.commands.enableHelp') }}</div>
                   </div>
                   <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" v-model="mqttConfig.commandEnabled">
+                    <input class="form-check-input" type="checkbox" v-model="mqttConfig.commandEnabled" aria-labelledby="monitoring-mqtt-commands-title">
                   </div>
                 </div>
 
@@ -319,10 +319,10 @@
       <div class="card-header">
         <div class="header-content">
           <div class="header-icon bg-info-light text-info"><AppIcon name="activity" /></div>
-          <h3>{{ t('monitoring.prometheus.title') }}</h3>
+          <h3 id="monitoring-prometheus-title">{{ t('monitoring.prometheus.title') }}</h3>
         </div>
         <div class="form-check form-switch">
-          <input class="form-check-input" type="checkbox" v-model="prometheusConfig.enabled">
+          <input class="form-check-input" type="checkbox" v-model="prometheusConfig.enabled" aria-labelledby="monitoring-prometheus-title">
         </div>
       </div>
       <Transition name="expand">
@@ -348,10 +348,10 @@
       <div class="card-header">
         <div class="header-content">
           <div class="header-icon bg-info-light text-info"><AppIcon name="logs" /></div>
-          <h3>{{ t('monitoring.syslog.title') }}</h3>
+          <h3 id="monitoring-syslog-title">{{ t('monitoring.syslog.title') }}</h3>
         </div>
         <div class="form-check form-switch">
-          <input class="form-check-input" type="checkbox" v-model="syslogConfig.enabled">
+          <input class="form-check-input" type="checkbox" v-model="syslogConfig.enabled" aria-labelledby="monitoring-syslog-title">
         </div>
       </div>
       <Transition name="expand">
@@ -404,10 +404,10 @@
       <div class="card-header">
         <div class="header-content">
           <div class="header-icon bg-info-light text-info"><AppIcon name="activity" /></div>
-          <h3>{{ t('monitoring.notify.title') }}</h3>
+          <h3 id="monitoring-notify-title">{{ t('monitoring.notify.title') }}</h3>
         </div>
         <div class="form-check form-switch">
-          <input class="form-check-input" type="checkbox" v-model="notifyConfig.enabled">
+          <input class="form-check-input" type="checkbox" v-model="notifyConfig.enabled" aria-labelledby="monitoring-notify-title">
         </div>
       </div>
       <Transition name="expand">
@@ -417,22 +417,22 @@
             <div class="col-md-6">
               <label class="form-label">{{ t('monitoring.notify.channels') }}</label>
               <div class="form-check">
-                <input class="form-check-input" type="checkbox" :value="1"
+                <input id="notify-channel-webhook" class="form-check-input" type="checkbox" :value="1"
                   :checked="!!(notifyConfig.channels & 1)"
                   @change="notifyConfig.channels = $event.target.checked ? (notifyConfig.channels | 1) : (notifyConfig.channels & ~1)">
-                <label class="form-check-label">{{ t('monitoring.notify.channelWebhook') }}</label>
+                <label class="form-check-label" for="notify-channel-webhook">{{ t('monitoring.notify.channelWebhook') }}</label>
               </div>
               <div class="form-check">
-                <input class="form-check-input" type="checkbox" :value="2"
+                <input id="notify-channel-telegram" class="form-check-input" type="checkbox" :value="2"
                   :checked="!!(notifyConfig.channels & 2)"
                   @change="notifyConfig.channels = $event.target.checked ? (notifyConfig.channels | 2) : (notifyConfig.channels & ~2)">
-                <label class="form-check-label">{{ t('monitoring.notify.channelTelegram') }}</label>
+                <label class="form-check-label" for="notify-channel-telegram">{{ t('monitoring.notify.channelTelegram') }}</label>
               </div>
               <div class="form-check">
-                <input class="form-check-input" type="checkbox" :value="4"
+                <input id="notify-channel-email" class="form-check-input" type="checkbox" :value="4"
                   :checked="!!(notifyConfig.channels & 4)"
                   @change="notifyConfig.channels = $event.target.checked ? (notifyConfig.channels | 4) : (notifyConfig.channels & ~4)">
-                <label class="form-check-label">{{ t('monitoring.notify.channelEmail') }}</label>
+                <label class="form-check-label" for="notify-channel-email">{{ t('monitoring.notify.channelEmail') }}</label>
               </div>
             </div>
             <div class="col-md-6">
@@ -1111,7 +1111,7 @@ const runDiagnostic = async (target) => {
 .diag-test-btn:hover:not(:disabled) {
   background: var(--color-primary-soft);
   border-color: var(--color-primary);
-  color: var(--color-primary-strong);
+  color: var(--color-primary-text-strong);
   transform: translateY(-1px);
 }
 

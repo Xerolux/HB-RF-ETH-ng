@@ -100,10 +100,10 @@
       </div>
 
       <div class="header-actions">
-        <button class="icon-button" :title="t('nav.toggleTheme')" @click="themeStore.toggleTheme">
+        <button class="icon-button" :title="t('nav.toggleTheme')" :aria-label="t('nav.toggleTheme')" @click="themeStore.toggleTheme">
           <AppIcon :name="themeStore.theme === 'light' ? 'moon' : 'sun'" />
         </button>
-        <button class="icon-button mobile-menu-toggle" @click="mobileMenuOpen = !mobileMenuOpen">
+        <button class="icon-button mobile-menu-toggle" :aria-label="t('nav.mainMenu')" :aria-expanded="mobileMenuOpen ? 'true' : 'false'" @click="mobileMenuOpen = !mobileMenuOpen">
           <AppIcon :name="mobileMenuOpen ? 'close' : 'menu'" />
         </button>
       </div>
@@ -117,7 +117,7 @@
               <strong>HB-RF-ETH-ng</strong>
               <small>{{ deviceName }}</small>
             </div>
-            <button class="icon-button" @click="closeMobileMenu">
+            <button class="icon-button" :aria-label="t('common.close')" @click="closeMobileMenu">
               <AppIcon name="close" />
             </button>
           </div>
@@ -643,14 +643,14 @@ onUnmounted(() => {
  * confused with the red logout button next to it. */
 .utility-row.restart-row,
 .mobile-restart {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   border-color: var(--color-primary-soft);
 }
 
 .utility-row.restart-row:hover,
 .mobile-restart:hover {
   background: var(--color-primary-soft);
-  color: var(--color-primary-strong);
+  color: var(--color-primary-text-strong);
 }
 
 .utility-row.restart-row:disabled,
