@@ -2413,3 +2413,75 @@ for (const surface of ['page', 'modal']) {
     expect(posts).toBe(0)
   })
 }
+
+test('the header restart names the link-down pause for a legacy flashPause=false', async ({ page }) => {
+  // The firmware applies the 35-second link-down window on every restart; the
+  // setting only survives in old devices and backups and cannot turn it off.
+  await page.route('**/settings.json**', route => route.fulfill({
+    contentType: 'application/json', body: JSON.stringify({ settings: { ...settings, flashPause: false } })
+  }))
+  await page.route('**/api/restart', route => route.fulfill({ body: '{"success":true}' }))
+
+  await page.goto(`${BASE_URL}/about`)
+  await page.locator('.restart-row').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Restart Sync is active')
+
+  await dialog.getByRole('button', { name: 'Restart', exact: true }).click()
+  const overlay = page.locator('.restart-countdown-overlay')
+  await expect(overlay).toBeVisible()
+  // 35 s link-down plus the restart itself; without the pause this reads 30.
+  const counter = Number(await overlay.locator('.countdown-value').innerText())
+  expect(counter).toBeGreaterThan(34)
+})
+
+test('leaving with the mobile menu and restart dialog open releases the body scroll lock', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/settings.json**', route => route.fulfill({
+    contentType: 'application/json', body: JSON.stringify({ settings })
+  }))
+
+  await page.goto(`${BASE_URL}/`)
+  await page.locator('.mobile-menu-toggle').click()
+  await page.locator('.mobile-restart').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+
+  // In-app navigation to the bare login layout unmounts the header while
+  // both the menu and the dialog are open (the idle timeout does exactly this).
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '/login')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await expect(page).toHaveURL(/\/login$/)
+  await expect.poll(() => page.evaluate(() => document.body.style.position)).not.toBe('fixed')
+})
+
+test('leaving during the install request does not restart status polling', async ({ page }) => {
+  let releaseInstall = () => {}
+  const installGate = new Promise(resolve => { releaseInstall = resolve })
+  let reads = 0
+  await mockUpdateCenter(page, {
+    onUpdateStatus: async () => { reads++ }
+  })
+  await page.route('**/updates/notes/*.md', route => route.fulfill({ body: '# Improvements\n- Fix' }))
+  await page.route('**/api/update/install', async route => {
+    await installGate
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ outcome: 'accepted' }) })
+  })
+
+  await page.goto(`${BASE_URL}/about`)
+  await page.locator('a.nav-item[href^="/updates"]').click()
+  await expect(page).toHaveURL(`${BASE_URL}/updates/firmware`)
+  await page.getByRole('button', { name: 'Install now', exact: true }).first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Install now', exact: true }).click()
+
+  // The request is still in flight and the dialog blocks the page: the only
+  // way out is the browser's back button. Leave, then let the device answer.
+  await page.goBack()
+  await expect(page).toHaveURL(`${BASE_URL}/about`)
+  await page.waitForTimeout(1500)
+  const settledReads = reads
+  releaseInstall()
+  await page.waitForTimeout(2500)
+  expect(reads).toBe(settledReads)
+})

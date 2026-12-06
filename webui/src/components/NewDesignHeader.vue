@@ -204,8 +204,10 @@
       no-close-on-esc
     >
       <p>{{ t('firmware.restartConfirm') }}</p>
+      <!-- The firmware always holds the link down for the restart sync; the
+           flashPause setting survives in old devices and backups but cannot
+           turn it off, so the hint must not depend on it. -->
       <BAlert
-        v-if="settingsStore.flashPause"
         variant="info"
         :model-value="true"
         fade
@@ -321,7 +323,7 @@ const performRestart = async () => {
     showRestartModal.value = false
     closeMobileMenu()
     uiStore.pushToast({ type: 'info', title: t('common.success'), message: t('firmware.restartingText'), duration: 1200 })
-    restartUiStore.start({ includeFlashPause: settingsStore.flashPause })
+    restartUiStore.start({ includeFlashPause: true })
   } catch (e) {
     console.error('Restart request failed', e)
     uiStore.pushToast({ type: 'error', title: t('common.error'), message: t('settings.restartError') })
@@ -361,8 +363,11 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  // Release the body scroll lock if a menu/modal was open when navigating away.
-  setBodyScrollLock(false)
+  // Release the body scroll lock if a menu/modal was open when navigating
+  // away. The menu and the restart dialog each took one lock, and both can
+  // still be open when the idle timeout ends the session.
+  if (mobileMenuOpen.value) setBodyScrollLock(false)
+  if (showRestartModal.value) setBodyScrollLock(false)
   disableLocaleDismiss()
   if (clockTimer) {
     clearInterval(clockTimer)
