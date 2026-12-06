@@ -398,7 +398,7 @@ onBeforeUnmount(() => {
   padding: 1px 8px;
   border-radius: var(--radius-pill, 999px);
   background: var(--color-warning-soft);
-  color: var(--color-warning-strong);
+  color: var(--color-warning-text-strong);
   font-size: var(--fs-2xs);
   font-weight: var(--font-weight-semibold);
   font-family: var(--font-mono);

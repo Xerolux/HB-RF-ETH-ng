@@ -318,9 +318,9 @@ onMounted(loadOverview)
 
 <style scoped>
 .system-overview-page { display: flex; flex-direction: column; gap: var(--section-gap); }
-.success-chip { color: var(--color-success); }
-.warning-chip, .warning-text { color: var(--color-warning); }
-.danger-chip { color: var(--color-danger); }
+.success-chip { color: var(--color-success-text); }
+.warning-chip, .warning-text { color: var(--color-warning-text); }
+.danger-chip { color: var(--color-danger-text); }
 .reset-reason-cell { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .overview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
 .overview-card, .detail-card { border: 1px solid var(--color-border-light); background: var(--color-surface); box-shadow: var(--shadow-md); }

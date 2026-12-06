@@ -35,7 +35,7 @@ const formatTime = sample => sample ? new Date(sample.time).toLocaleTimeString(l
 .history-heading p { color: var(--color-text-secondary); font-size: var(--fs-xs); margin: var(--space-2) 0 var(--space-4); }
 .history-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
 .history-metric { min-width: 0; color: var(--color-primary-text); }
-.history-metric.memory { color: var(--color-success); }
+.history-metric.memory { color: var(--color-success-text); }
 .history-label { font-size: var(--fs-sm); }
 .history-label > span, .history-scale { color: var(--color-text-secondary); }
 .history-label strong { font-variant-numeric: tabular-nums; }

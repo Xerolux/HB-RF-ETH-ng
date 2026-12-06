@@ -540,7 +540,7 @@ onUnmounted(() => {
 
 .nav-item.active {
   color: #fff !important;
-  background: var(--color-primary) !important;
+  background: var(--color-primary-fill) !important;
   border-color: transparent !important;
   border-radius: var(--radius-sm);
   box-shadow: none !important;
@@ -661,7 +661,7 @@ onUnmounted(() => {
 
 .utility-row.logout-row,
 .mobile-logout {
-  color: var(--color-danger);
+  color: var(--color-danger-text);
 }
 
 .icon-button {
@@ -780,12 +780,12 @@ onUnmounted(() => {
 }
 
 .status-pill.online {
-  color: var(--color-success);
+  color: var(--color-success-text);
   background: var(--color-success-soft);
 }
 
 .status-pill.offline {
-  color: var(--color-danger);
+  color: var(--color-danger-text);
   background: var(--color-danger-soft);
 }
 
@@ -812,20 +812,20 @@ onUnmounted(() => {
   font-size: 0.78rem;
   font-weight: 600;
   text-decoration: none;
-  color: var(--color-primary-contrast, #fff);
-  background: var(--color-primary, #f26a3d);
+  color: #fff;
+  background: var(--color-primary-fill);
 }
 
 .ota-chip[data-state='error'] {
-  background: var(--color-danger, #c0392b);
+  background: var(--color-danger-fill);
 }
 
 .ota-chip[data-state='success'] {
-  background: var(--color-success, #1e8e3e);
+  background: var(--color-success-fill);
 }
 
 .clock-chip .app-icon {
-  color: var(--color-success);
+  color: var(--color-success-text);
 }
 
 .header-actions {
@@ -919,7 +919,7 @@ onUnmounted(() => {
 }
 
 .mobile-link.router-link-active {
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
   color: #fff;
   border-radius: var(--newdesign-radius-button, 6px);
 }
@@ -955,7 +955,7 @@ onUnmounted(() => {
 }
 
 .mobile-locale.active {
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
   color: #fff;
   border-radius: var(--newdesign-radius-button, 6px);
 }
@@ -967,7 +967,7 @@ onUnmounted(() => {
 }
 
 .mobile-logout {
-  color: var(--color-danger);
+  color: var(--color-danger-text);
 }
 
 /* Mobile action buttons (Restart / Logout / Login): dark charcoal fills with
@@ -996,10 +996,12 @@ onUnmounted(() => {
   cursor: not-allowed;
 }
 
-/* Dark mode: action buttons are nearly black per the dark-theme spec. */
-:global([data-bs-theme="dark"]) .mobile-restart,
-:global([data-bs-theme="dark"]) .mobile-logout,
-:global([data-bs-theme="dark"]) .mobile-auth {
+/* Dark mode: action buttons are nearly black per the dark-theme spec.
+   Plain selector on purpose: inside a scoped block ":global(...) .x" drops
+   the .x part and the declarations land on <html>. */
+[data-bs-theme="dark"] .mobile-restart,
+[data-bs-theme="dark"] .mobile-logout,
+[data-bs-theme="dark"] .mobile-auth {
   background: #1a1c1f !important;
   border-color: var(--newdesign-border) !important;
 }

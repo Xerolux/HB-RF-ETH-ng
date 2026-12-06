@@ -635,7 +635,7 @@ onMounted(async () => {
 .file-details { min-width:0; flex:1; display:flex; flex-direction:column; }
 .file-name { overflow-wrap:anywhere; font-weight: var(--font-weight-bold); }
 .file-size { color:var(--color-text-secondary); font-size: var(--fs-xs); }
-.remove-file-btn { border:0; background:transparent; color:var(--color-danger); padding:var(--space-2); }
+.remove-file-btn { border:0; background:transparent; color:var(--color-danger-text); padding:var(--space-2); }
 .progress-container { display:flex; align-items:center; gap:10px; }
 .progress-bar { flex:1; height:10px; border-radius:var(--radius-pill); background:var(--color-bg-alt); overflow:hidden; }
 .progress-value { height:100%; background:var(--color-primary); }

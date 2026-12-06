@@ -72,7 +72,9 @@ const iconName = (type) => {
   -webkit-backdrop-filter: blur(18px);
 }
 
-:global([data-bs-theme="dark"]) .app-toast {
+/* Plain selector on purpose: inside a scoped block ":global(...) .x" drops
+   the .x part and the declarations land on <html>. */
+[data-bs-theme="dark"] .app-toast {
   background: rgba(28, 28, 30, 0.86);
   border-color: rgba(255, 255, 255, 0.08);
 }
@@ -97,22 +99,22 @@ const iconName = (type) => {
   align-items: center;
   justify-content: center;
   background: var(--color-info-soft);
-  color: var(--color-info);
+  color: var(--color-info-text);
 }
 
 .toast-success .toast-icon-wrap {
   background: var(--color-success-soft);
-  color: var(--color-success);
+  color: var(--color-success-text);
 }
 
 .toast-error .toast-icon-wrap {
   background: var(--color-danger-soft);
-  color: var(--color-danger);
+  color: var(--color-danger-text);
 }
 
 .toast-warning .toast-icon-wrap {
   background: var(--color-warning-soft);
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 
 .toast-copy {

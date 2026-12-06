@@ -61,12 +61,13 @@
             <div class="card-body">
               <div class="security-item">
                 <div class="security-info">
-                  <h4>{{ t('settings.adminUsername') }}</h4>
+                  <h4 id="settings-adminUsername-label">{{ t('settings.adminUsername') }}</h4>
                   <p>{{ t('settings.adminUsernameHint') }}</p>
                 </div>
                 <div class="security-control-row">
                   <BFormInput
                     v-model.trim="adminUsername"
+                    aria-labelledby="settings-adminUsername-label"
                     class="security-control"
                     type="text"
                     autocomplete="username"
@@ -107,8 +108,8 @@
             </div>
             <div class="card-body">
               <div class="form-group">
-                <label class="form-label">{{ t('settings.ccuIpAddress') }}</label>
-                <BFormInput
+                <label for="settings-ccuIpAddress" class="form-label">{{ t('settings.ccuIpAddress') }}</label>
+                <BFormInput id="settings-ccuIpAddress"
                   type="text"
                   v-model="ccuIP"
                   trim
@@ -131,10 +132,10 @@
             </div>
             <div class="card-body">
               <div class="form-group">
-                <label class="form-label">{{ t('settings.ledBrightness') }}</label>
+                <label for="settings-ledBrightness" class="form-label">{{ t('settings.ledBrightness') }}</label>
                 <div class="brightness-control">
                   <AppIcon name="sun" class="brightness-icon dim" />
-                  <input
+                  <input id="settings-ledBrightness"
                     type="range"
                     v-model.number="ledBrightness"
                     min="0"
@@ -151,8 +152,9 @@
                 <label class="form-label fw-bold">{{ t('settings.ledPrograms') }}</label>
                 <div class="led-programs-grid">
                   <div class="led-program-item" v-for="program in ledPrograms" :key="program.id">
-                    <label class="form-label small">{{ program.label }}</label>
+                    <label class="form-label small" :for="`led-program-${program.id}`">{{ program.label }}</label>
                     <BFormSelect
+                      :id="`led-program-${program.id}`"
                       :model-value="getLedProgramValue(program.id)"
                       @update:model-value="setLedProgramValue(program.id, $event)"
                       :options="ledPatterns"
@@ -241,8 +243,8 @@
             </div>
             <div class="card-body">
               <div class="form-group mb-3">
-                <label class="form-label">{{ t('settings.hostname') }}</label>
-                <BFormInput
+                <label for="settings-hostname" class="form-label">{{ t('settings.hostname') }}</label>
+                <BFormInput id="settings-hostname"
                   type="text"
                   v-model="hostname"
                   trim
@@ -266,36 +268,36 @@
               <div v-if="!useDHCP" class="manual-network-settings">
                 <div class="row g-3">
                   <div class="col-md-6">
-                    <label class="form-label">{{ t('settings.ipAddress') }}</label>
-                    <BFormInput type="text" v-model="localIP" trim :state="v$.localIP.$error ? false : null" />
+                    <label for="settings-ipAddress" class="form-label">{{ t('settings.ipAddress') }}</label>
+                    <BFormInput id="settings-ipAddress" type="text" v-model="localIP" trim :state="v$.localIP.$error ? false : null" />
                     <BFormInvalidFeedback v-if="v$.localIP.$error">
                       {{ t('settings.validation.invalidIpv4') }}
                     </BFormInvalidFeedback>
                   </div>
                   <div class="col-md-6">
-                    <label class="form-label">{{ t('settings.netmask') }}</label>
-                    <BFormInput type="text" v-model="netmask" trim :state="v$.netmask.$error ? false : null" />
+                    <label for="settings-netmask" class="form-label">{{ t('settings.netmask') }}</label>
+                    <BFormInput id="settings-netmask" type="text" v-model="netmask" trim :state="v$.netmask.$error ? false : null" />
                     <BFormInvalidFeedback v-if="v$.netmask.$error">
                       {{ t('settings.validation.invalidNetmask') }}
                     </BFormInvalidFeedback>
                   </div>
                   <div class="col-md-6">
-                    <label class="form-label">{{ t('settings.gateway') }}</label>
-                    <BFormInput type="text" v-model="gateway" trim :state="v$.gateway.$error ? false : null" />
+                    <label for="settings-gateway" class="form-label">{{ t('settings.gateway') }}</label>
+                    <BFormInput id="settings-gateway" type="text" v-model="gateway" trim :state="v$.gateway.$error ? false : null" />
                     <BFormInvalidFeedback v-if="v$.gateway.$error">
                       {{ t('settings.validation.invalidIpv4') }}
                     </BFormInvalidFeedback>
                   </div>
                   <div class="col-md-6">
-                    <label class="form-label">{{ t('settings.dns1') }}</label>
-                    <BFormInput type="text" v-model="dns1" trim :state="v$.dns1.$error ? false : null" />
+                    <label for="settings-dns1" class="form-label">{{ t('settings.dns1') }}</label>
+                    <BFormInput id="settings-dns1" type="text" v-model="dns1" trim :state="v$.dns1.$error ? false : null" />
                     <BFormInvalidFeedback v-if="v$.dns1.$error">
                       {{ t('settings.validation.invalidIpv4') }}
                     </BFormInvalidFeedback>
                   </div>
                   <div class="col-md-6">
-                    <label class="form-label">{{ t('settings.dns2') }}</label>
-                    <BFormInput type="text" v-model="dns2" trim :state="v$.dns2.$error ? false : null" />
+                    <label for="settings-dns2" class="form-label">{{ t('settings.dns2') }}</label>
+                    <BFormInput id="settings-dns2" type="text" v-model="dns2" trim :state="v$.dns2.$error ? false : null" />
                     <BFormInvalidFeedback v-if="v$.dns2.$error">
                       {{ t('settings.validation.invalidIpv4') }}
                     </BFormInvalidFeedback>
@@ -341,8 +343,8 @@
                 <template v-if="ipv6Mode === 'static'">
                   <div class="row g-3 mt-2">
                     <div class="col-12">
-                      <label class="form-label">{{ t('settings.ipv6Address') }}</label>
-                      <BFormInput
+                      <label for="settings-ipv6Address" class="form-label">{{ t('settings.ipv6Address') }}</label>
+                      <BFormInput id="settings-ipv6Address"
                         type="text"
                         v-model="ipv6Address"
                         trim
@@ -354,8 +356,8 @@
                       </BFormInvalidFeedback>
                     </div>
                     <div class="col-md-4">
-                      <label class="form-label">{{ t('settings.ipv6PrefixLength') }}</label>
-                      <BFormInput
+                      <label for="settings-ipv6PrefixLength" class="form-label">{{ t('settings.ipv6PrefixLength') }}</label>
+                      <BFormInput id="settings-ipv6PrefixLength"
                         type="number"
                         v-model.number="ipv6PrefixLength"
                         min="1"
@@ -368,8 +370,8 @@
                       </BFormInvalidFeedback>
                     </div>
                     <div class="col-md-8">
-                      <label class="form-label">{{ t('settings.ipv6Gateway') }}</label>
-                      <BFormInput
+                      <label for="settings-ipv6Gateway" class="form-label">{{ t('settings.ipv6Gateway') }}</label>
+                      <BFormInput id="settings-ipv6Gateway"
                         type="text"
                         v-model="ipv6Gateway"
                         trim
@@ -381,8 +383,8 @@
                       </BFormInvalidFeedback>
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label">{{ t('settings.ipv6Dns1') }}</label>
-                      <BFormInput
+                      <label for="settings-ipv6Dns1" class="form-label">{{ t('settings.ipv6Dns1') }}</label>
+                      <BFormInput id="settings-ipv6Dns1"
                         type="text"
                         v-model="ipv6Dns1"
                         trim
@@ -394,8 +396,8 @@
                       </BFormInvalidFeedback>
                     </div>
                     <div class="col-md-6">
-                      <label class="form-label">{{ t('settings.ipv6Dns2') }}</label>
-                      <BFormInput
+                      <label for="settings-ipv6Dns2" class="form-label">{{ t('settings.ipv6Dns2') }}</label>
+                      <BFormInput id="settings-ipv6Dns2"
                         type="text"
                         v-model="ipv6Dns2"
                         trim
@@ -418,9 +420,9 @@
             </div>
             <div class="card-body">
               <div class="form-group mb-3">
-                <label class="form-label">{{ t('settings.ping.target') }}</label>
+                <label for="settings-ping-target" class="form-label">{{ t('settings.ping.target') }}</label>
                 <div class="ping-controls">
-                  <BFormInput
+                  <BFormInput id="settings-ping-target"
                     type="text"
                     v-model="pingTarget"
                     trim
@@ -470,8 +472,8 @@
               </div>
 
               <div v-if="isNtpActivated" class="form-group mt-4">
-                <label class="form-label">{{ t('settings.ntpServer') }}</label>
-                <BFormInput
+                <label for="settings-ntpServer" class="form-label">{{ t('settings.ntpServer') }}</label>
+                <BFormInput id="settings-ntpServer"
                   type="text"
                   v-model="ntpServer"
                   trim
@@ -482,8 +484,8 @@
                 </BFormInvalidFeedback>
               </div>
               <div v-if="isDcfActivated" class="form-group mt-4">
-                <label class="form-label">{{ t('settings.dcfOffset') }} (µs)</label>
-                <BFormInput
+                <label for="settings-dcfOffset" class="form-label">{{ t('settings.dcfOffset') }} (µs)</label>
+                <BFormInput id="settings-dcfOffset"
                   type="number"
                   v-model.number="dcfOffset"
                   min="0"
@@ -491,8 +493,8 @@
                 />
               </div>
               <div v-if="isGpsActivated" class="form-group mt-4">
-                <label class="form-label">{{ t('settings.gpsBaudrate') }}</label>
-                <BFormSelect v-model.number="gpsBaudrate">
+                <label for="settings-gpsBaudrate" class="form-label">{{ t('settings.gpsBaudrate') }}</label>
+                <BFormSelect id="settings-gpsBaudrate" v-model.number="gpsBaudrate">
                   <BFormSelectOption :value="4800">4800</BFormSelectOption>
                   <BFormSelectOption :value="9600">9600</BFormSelectOption>
                   <BFormSelectOption :value="19200">19200</BFormSelectOption>
@@ -502,8 +504,8 @@
                 </BFormSelect>
               </div>
               <div class="form-group mt-4">
-                <label class="form-label">{{ t('settings.timezone') }}</label>
-                <BFormSelect v-model="timezonePreset">
+                <label for="settings-timezonePreset" class="form-label">{{ t('settings.timezone') }}</label>
+                <BFormSelect id="settings-timezonePreset" v-model="timezonePreset">
                   <BFormSelectOption
                     v-for="preset in timezonePresets"
                     :key="preset.value"
@@ -515,6 +517,7 @@
                 </BFormSelect>
                 <BFormInput
                   v-if="timezonePreset === TIMEZONE_CUSTOM"
+                  :aria-label="`${t('settings.timezone')}: ${t('settings.timezoneCustom')}`"
                   type="text"
                   v-model="timezone"
                   trim
@@ -1736,7 +1739,7 @@ hr {
 }
 
 .experimental-warning .app-icon {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
   flex: 0 0 auto;
   margin-top: 2px;
 }
@@ -1766,7 +1769,7 @@ hr {
 
 .brightness-icon {
   font-size: var(--fs-xl);
-  color: var(--color-warning);
+  color: var(--color-warning-text);
   flex-shrink: 0;
 }
 
@@ -1933,7 +1936,7 @@ hr {
 
 .action-tile.danger .tile-icon,
 .action-tile.danger h4 {
-  color: var(--color-danger);
+  color: var(--color-danger-text);
 }
 
 .tile-icon {
@@ -2044,7 +2047,7 @@ hr {
 }
 
 .warning-chip {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 
 /* Korrekturauftrag §9: the "saved / unsaved" indicator in the hero is a
@@ -2069,13 +2072,13 @@ hr {
 }
 
 .save-state.is-saved {
-  color: var(--color-success);
+  color: var(--color-success-text);
   border-color: var(--color-success);
   background: var(--color-success-soft);
 }
 
 .save-state.is-unsaved {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
   border-color: var(--color-warning);
   background: var(--color-warning-soft);
 }

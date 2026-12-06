@@ -227,7 +227,7 @@ const confirmFactoryReset = async () => {
   border: 2px dashed var(--color-danger);
   border-radius: var(--radius-md);
   background: var(--color-danger-soft);
-  color: var(--color-danger);
+  color: var(--color-danger-text);
   font-family: var(--font-mono);
   font-size: var(--fs-xl);
   font-weight: var(--font-weight-heavy);
@@ -256,10 +256,10 @@ const confirmFactoryReset = async () => {
 }
 
 .challenge-feedback.is-mismatch {
-  color: var(--color-danger);
+  color: var(--color-danger-text);
 }
 
 .challenge-feedback.is-ready {
-  color: var(--color-success);
+  color: var(--color-success-text);
 }
 </style>

@@ -63,6 +63,7 @@ the `body.newdesign-active` block — not scattered through component rules.
 | Success | `--color-success` | `#43A047` |
 | Warning | (unchanged) | `#e89a24` |
 | Danger | (unchanged) | `#e05247` |
+| Fill under white text | `--color-primary-fill` | chosen accent, darkened until white reaches 4.5:1 |
 
 ### 2.2 NewDesign — Dark Mode
 
@@ -77,13 +78,32 @@ the `body.newdesign-active` block — not scattered through component rules.
 | Border strong | `--newdesign-border-strong` | `#565C62` |
 | Primary text | `--color-text` | `#F2F2F2` |
 | Secondary text | `--color-text-secondary` | `#C5C8CC` |
-| Muted text | `--color-text-muted` | `#90959C` |
+| Muted text | `--color-text-muted` | `#A8ADB3` |
 | **Primary accent** | `--color-primary` | `#2F8B57` |
 | Hover accent | `--color-primary-hover` | `#3D9966` |
 | Success | `--color-success` | `#55C271` |
+| Success as text | `--color-success-text` | 70 % success, 30 % white |
+| Warning as text | `--color-warning-text` | 70 % warning, 30 % white |
+| Danger as text | `--color-danger-text` | 50 % danger, 50 % white |
+| Info as text | `--color-info-text` | 60 % info, 40 % white |
 
 Dark mode is NOT pure black. It uses muted charcoal greys for a premium,
 low-eye-strain appearance (like modern developer tools).
+
+**Text and fill variants.** A status colour used *as text* always goes through
+its `--color-*-text` token (an alias of the base token in light mode, a lighter
+mix in dark mode, where it also has to clear 4.5:1 on its own soft fill).
+A surface that carries *white text* uses a `--color-*-fill` token instead of
+the base colour: `--color-primary-fill` is derived from the chosen accent by
+`accentFillColor()` (light accents such as the default orange reach only
+3.04:1 with white on their own), `--color-danger-fill` and
+`--color-success-fill` are fixed dark mixes. Icons, borders and soft
+backgrounds keep the base tokens.
+
+Dark-mode overrides inside a `<style scoped>` block use a plain
+`[data-bs-theme="dark"] .x` prefix. `:global([data-bs-theme="dark"]) .x` drops
+the `.x` part and applies the declarations to `<html>`, so such a rule never
+reaches its element.
 
 ### 2.3 Brand Logo (DO NOT recolour)
 

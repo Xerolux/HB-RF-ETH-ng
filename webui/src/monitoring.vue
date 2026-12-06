@@ -79,13 +79,13 @@
         <div v-if="checkmkConfig.enabled" class="card-body">
           <div class="row g-3">
             <div class="col-md-6">
-              <label class="form-label">{{ t('monitoring.checkmk.port') }}</label>
-              <BFormInput v-model.number="checkmkConfig.port" type="number" min="1" max="65535" />
+              <label for="monitoring-checkmk-port" class="form-label">{{ t('monitoring.checkmk.port') }}</label>
+              <BFormInput id="monitoring-checkmk-port" v-model.number="checkmkConfig.port" type="number" min="1" max="65535" />
               <div class="form-text">{{ t('monitoring.checkmk.portHelp') }}</div>
             </div>
             <div class="col-md-6">
-              <label class="form-label">{{ t('monitoring.checkmk.allowedHosts') }}</label>
-              <BFormInput v-model="checkmkConfig.allowedHosts" />
+              <label for="monitoring-checkmk-allowedHosts" class="form-label">{{ t('monitoring.checkmk.allowedHosts') }}</label>
+              <BFormInput id="monitoring-checkmk-allowedHosts" v-model="checkmkConfig.allowedHosts" />
               <div class="form-text">{{ t('monitoring.checkmk.allowedHostsHelp') }}</div>
             </div>
           </div>
@@ -109,28 +109,28 @@
           <form class="mb-0" @submit.prevent>
           <div class="row g-3">
             <div class="col-md-8">
-              <label class="form-label">{{ t('monitoring.mqtt.server') }}</label>
-              <BFormInput v-model="mqttConfig.server" required />
+              <label for="monitoring-mqtt-server" class="form-label">{{ t('monitoring.mqtt.server') }}</label>
+              <BFormInput id="monitoring-mqtt-server" v-model="mqttConfig.server" required />
               <div class="form-text">{{ t('monitoring.mqtt.serverHelp') }}</div>
             </div>
             <div class="col-md-4">
-              <label class="form-label">{{ t('monitoring.mqtt.port') }}</label>
-              <BFormInput v-model.number="mqttConfig.port" type="number" min="1" max="65535" />
+              <label for="monitoring-mqtt-port" class="form-label">{{ t('monitoring.mqtt.port') }}</label>
+              <BFormInput id="monitoring-mqtt-port" v-model.number="mqttConfig.port" type="number" min="1" max="65535" />
               <div class="form-text">{{ t('monitoring.mqtt.portHelp') }}</div>
             </div>
             <div class="col-md-6">
-              <label class="form-label">{{ t('monitoring.mqtt.user') }}</label>
-              <BFormInput v-model="mqttConfig.user" />
+              <label for="monitoring-mqtt-user" class="form-label">{{ t('monitoring.mqtt.user') }}</label>
+              <BFormInput id="monitoring-mqtt-user" v-model="mqttConfig.user" />
               <div class="form-text">{{ t('monitoring.mqtt.userHelp') }}</div>
             </div>
             <div class="col-md-6">
-              <label class="form-label">{{ t('monitoring.mqtt.password') }}</label>
-              <BFormInput v-model="mqttConfig.password" type="password" />
+              <label for="monitoring-mqtt-password" class="form-label">{{ t('monitoring.mqtt.password') }}</label>
+              <BFormInput id="monitoring-mqtt-password" v-model="mqttConfig.password" type="password" />
               <div class="form-text">{{ t('monitoring.mqtt.passwordHelp') }}</div>
             </div>
             <div class="col-12">
-              <label class="form-label">{{ t('monitoring.mqtt.topicPrefix') }}</label>
-              <BFormInput v-model="mqttConfig.topicPrefix" />
+              <label for="monitoring-mqtt-topicPrefix" class="form-label">{{ t('monitoring.mqtt.topicPrefix') }}</label>
+              <BFormInput id="monitoring-mqtt-topicPrefix" v-model="mqttConfig.topicPrefix" />
               <div class="form-text">{{ t('monitoring.mqtt.topicPrefixHelp') }}</div>
             </div>
 
@@ -161,14 +161,14 @@
 
                     <div v-if="!mqttConfig.tlsSkipVerify" class="mt-3">
                       <div class="pem-label-row">
-                        <label class="form-label mb-0">{{ t('monitoring.mqtt.tls.caCerts') }}</label>
+                        <label for="monitoring-mqtt-tls-caCerts" class="form-label mb-0">{{ t('monitoring.mqtt.tls.caCerts') }}</label>
                         <button type="button" class="btn-load-file" @click="$refs.caFileInput.click()">
                           <AppIcon name="file" /> {{ t('monitoring.mqtt.tls.loadFromFile') }}
                         </button>
                       </div>
                       <input ref="caFileInput" type="file" accept=".pem,.crt,.cer,.txt" hidden
                              @change="loadPemFile($event, 'tlsCaCerts', 'ca')">
-                      <textarea class="form-control pem-textarea" v-model="mqttConfig.tlsCaCerts"
+                      <textarea id="monitoring-mqtt-tls-caCerts" class="form-control pem-textarea" v-model="mqttConfig.tlsCaCerts"
                         :placeholder="'-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----'"
                         @blur="validatePemField('tlsCaCerts', 'ca')"></textarea>
                       <div v-if="pemFeedback.tlsCaCerts" class="pem-feedback"
@@ -189,14 +189,14 @@
 
                     <div class="mt-3">
                       <div class="pem-label-row">
-                        <label class="form-label mb-0">{{ t('monitoring.mqtt.tls.certfile') }}</label>
+                        <label for="monitoring-mqtt-tls-certfile" class="form-label mb-0">{{ t('monitoring.mqtt.tls.certfile') }}</label>
                         <button type="button" class="btn-load-file" @click="$refs.certFileInput.click()">
                           <AppIcon name="file" /> {{ t('monitoring.mqtt.tls.loadFromFile') }}
                         </button>
                       </div>
                       <input ref="certFileInput" type="file" accept=".pem,.crt,.cer,.txt" hidden
                              @change="loadPemFile($event, 'tlsCertfile', 'cert')">
-                      <textarea class="form-control pem-textarea" v-model="mqttConfig.tlsCertfile"
+                      <textarea id="monitoring-mqtt-tls-certfile" class="form-control pem-textarea" v-model="mqttConfig.tlsCertfile"
                         :placeholder="'-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----'"
                         @blur="validatePemField('tlsCertfile', 'cert')"></textarea>
                       <div v-if="pemFeedback.tlsCertfile" class="pem-feedback"
@@ -217,14 +217,14 @@
 
                     <div class="mt-3">
                       <div class="pem-label-row">
-                        <label class="form-label mb-0">{{ t('monitoring.mqtt.tls.keyfile') }}</label>
+                        <label for="monitoring-mqtt-tls-keyfile" class="form-label mb-0">{{ t('monitoring.mqtt.tls.keyfile') }}</label>
                         <button type="button" class="btn-load-file" @click="$refs.keyFileInput.click()">
                           <AppIcon name="file" /> {{ t('monitoring.mqtt.tls.loadFromFile') }}
                         </button>
                       </div>
                       <input ref="keyFileInput" type="file" accept=".pem,.key,.txt" hidden
                              @change="loadPemFile($event, 'tlsKeyfile', 'key')">
-                      <textarea class="form-control pem-textarea" v-model="mqttConfig.tlsKeyfile"
+                      <textarea id="monitoring-mqtt-tls-keyfile" class="form-control pem-textarea" v-model="mqttConfig.tlsKeyfile"
                         :placeholder="'-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----'"
                         @blur="validatePemField('tlsKeyfile', 'key')"></textarea>
                       <div v-if="pemFeedback.tlsKeyfile" class="pem-feedback"
@@ -261,8 +261,8 @@
 
               <Transition name="expand">
                 <div v-if="mqttConfig.haDiscoveryEnabled" class="mt-2">
-                  <label class="form-label">{{ t('monitoring.mqtt.haDiscoveryPrefix') }}</label>
-                  <BFormInput v-model="mqttConfig.haDiscoveryPrefix" />
+                  <label for="monitoring-mqtt-haDiscoveryPrefix" class="form-label">{{ t('monitoring.mqtt.haDiscoveryPrefix') }}</label>
+                  <BFormInput id="monitoring-mqtt-haDiscoveryPrefix" v-model="mqttConfig.haDiscoveryPrefix" />
                   <div class="form-text">{{ t('monitoring.mqtt.haDiscoveryPrefixHelp') }}</div>
                 </div>
               </Transition>
@@ -287,9 +287,9 @@
                     </div>
 
                     <div class="mt-3">
-                      <label class="form-label">{{ t('monitoring.mqtt.commands.token') }}</label>
+                      <label for="monitoring-mqtt-commands-token" class="form-label">{{ t('monitoring.mqtt.commands.token') }}</label>
                       <div class="d-flex gap-2 align-items-center">
-                        <BFormInput v-model="mqttConfig.commandToken" type="text"
+                        <BFormInput id="monitoring-mqtt-commands-token" v-model="mqttConfig.commandToken" type="text"
                           :placeholder="t('monitoring.mqtt.commands.tokenPlaceholder')" />
                         <button v-if="mqttConfig.commandTokenSet && !mqttConfig.commandToken"
                                 type="button" class="btn-link-danger"
@@ -329,13 +329,13 @@
         <div v-if="prometheusConfig.enabled" class="card-body">
           <div class="row g-3">
             <div class="col-md-6">
-              <label class="form-label">{{ t('monitoring.prometheus.port') }}</label>
-              <BFormInput v-model.number="prometheusConfig.port" type="number" min="1" max="65535" />
+              <label for="monitoring-prometheus-port" class="form-label">{{ t('monitoring.prometheus.port') }}</label>
+              <BFormInput id="monitoring-prometheus-port" v-model.number="prometheusConfig.port" type="number" min="1" max="65535" />
               <div class="form-text">{{ t('monitoring.prometheus.portHelp') }}</div>
             </div>
             <div class="col-md-6">
-              <label class="form-label">{{ t('monitoring.prometheus.allowedHosts') }}</label>
-              <BFormInput v-model="prometheusConfig.allowedHosts" />
+              <label for="monitoring-prometheus-allowedHosts" class="form-label">{{ t('monitoring.prometheus.allowedHosts') }}</label>
+              <BFormInput id="monitoring-prometheus-allowedHosts" v-model="prometheusConfig.allowedHosts" />
               <div class="form-text">{{ t('monitoring.prometheus.allowedHostsHelp') }}</div>
             </div>
           </div>
@@ -358,26 +358,26 @@
         <div v-if="syslogConfig.enabled" class="card-body">
           <div class="row g-3">
             <div class="col-md-8">
-              <label class="form-label">{{ t('monitoring.syslog.server') }}</label>
-              <BFormInput v-model="syslogConfig.server" />
+              <label for="monitoring-syslog-server" class="form-label">{{ t('monitoring.syslog.server') }}</label>
+              <BFormInput id="monitoring-syslog-server" v-model="syslogConfig.server" />
               <div class="form-text">{{ t('monitoring.syslog.serverHelp') }}</div>
             </div>
             <div class="col-md-4">
-              <label class="form-label">{{ t('monitoring.syslog.port') }}</label>
-              <BFormInput v-model.number="syslogConfig.port" type="number" min="1" max="65535" />
+              <label for="monitoring-syslog-port" class="form-label">{{ t('monitoring.syslog.port') }}</label>
+              <BFormInput id="monitoring-syslog-port" v-model.number="syslogConfig.port" type="number" min="1" max="65535" />
               <div class="form-text">{{ t('monitoring.syslog.portHelp') }}</div>
             </div>
             <div class="col-md-4">
-              <label class="form-label">{{ t('monitoring.syslog.transport') }}</label>
-              <select class="form-select" v-model.number="syslogConfig.transport">
+              <label for="monitoring-syslog-transport" class="form-label">{{ t('monitoring.syslog.transport') }}</label>
+              <select id="monitoring-syslog-transport" class="form-select" v-model.number="syslogConfig.transport">
                 <option :value="0">{{ t('monitoring.syslog.transportUdp') }}</option>
                 <option :value="1">{{ t('monitoring.syslog.transportTcp') }}</option>
                 <option :value="2">{{ t('monitoring.syslog.transportTls') }}</option>
               </select>
             </div>
             <div class="col-md-4">
-              <label class="form-label">{{ t('monitoring.syslog.minSeverity') }}</label>
-              <select class="form-select" v-model.number="syslogConfig.minSeverity">
+              <label for="monitoring-syslog-minSeverity" class="form-label">{{ t('monitoring.syslog.minSeverity') }}</label>
+              <select id="monitoring-syslog-minSeverity" class="form-select" v-model.number="syslogConfig.minSeverity">
                 <option :value="0">{{ t('monitoring.syslog.severityEmerg') }}</option>
                 <option :value="1">{{ t('monitoring.syslog.severityAlert') }}</option>
                 <option :value="2">{{ t('monitoring.syslog.severityCrit') }}</option>
@@ -390,8 +390,8 @@
               <div class="form-text">{{ t('monitoring.syslog.minSeverityHelp') }}</div>
             </div>
             <div class="col-md-4">
-              <label class="form-label">{{ t('monitoring.syslog.hostname') }}</label>
-              <BFormInput v-model="syslogConfig.hostname" />
+              <label for="monitoring-syslog-hostname" class="form-label">{{ t('monitoring.syslog.hostname') }}</label>
+              <BFormInput id="monitoring-syslog-hostname" v-model="syslogConfig.hostname" />
               <div class="form-text">{{ t('monitoring.syslog.hostnameHelp') }}</div>
             </div>
           </div>
@@ -436,8 +436,8 @@
               </div>
             </div>
             <div class="col-md-6">
-              <label class="form-label">{{ t('monitoring.notify.cooldown') }}</label>
-              <BFormInput v-model.number="notifyConfig.cooldownSeconds" type="number" min="0" max="86400" />
+              <label for="monitoring-notify-cooldown" class="form-label">{{ t('monitoring.notify.cooldown') }}</label>
+              <BFormInput id="monitoring-notify-cooldown" v-model.number="notifyConfig.cooldownSeconds" type="number" min="0" max="86400" />
               <div class="form-text">{{ t('monitoring.notify.cooldownHelp') }}</div>
             </div>
 
@@ -473,11 +473,11 @@
 
             <div v-if="notifyConfig.channels & 1" class="col-12 mt-3">
               <h4>{{ t('monitoring.notify.webhookSection') }}</h4>
-              <label class="form-label">{{ t('monitoring.notify.webhookUrl') }}</label>
-              <BFormInput v-model="notifyConfig.webhookUrl" />
-              <label class="form-label mt-2">{{ t('monitoring.notify.webhookSecret') }}</label>
+              <label for="monitoring-notify-webhookUrl" class="form-label">{{ t('monitoring.notify.webhookUrl') }}</label>
+              <BFormInput id="monitoring-notify-webhookUrl" v-model="notifyConfig.webhookUrl" />
+              <label for="monitoring-notify-webhookSecret" class="form-label mt-2">{{ t('monitoring.notify.webhookSecret') }}</label>
               <div class="d-flex gap-2 align-items-center">
-                <BFormInput v-model="notifyConfig.webhookSecret" type="password"
+                <BFormInput id="monitoring-notify-webhookSecret" v-model="notifyConfig.webhookSecret" type="password"
                             :placeholder="notifyConfig.webhookSecretSet ? t('monitoring.notify.secretPresent') : ''" />
                 <button v-if="notifyConfig.webhookSecretSet && !notifyConfig.webhookSecret"
                         type="button" class="btn-link-danger"
@@ -489,9 +489,9 @@
 
             <div v-if="notifyConfig.channels & 2" class="col-12 mt-3">
               <h4>{{ t('monitoring.notify.telegramSection') }}</h4>
-              <label class="form-label">{{ t('monitoring.notify.telegramToken') }}</label>
+              <label for="monitoring-notify-telegramToken" class="form-label">{{ t('monitoring.notify.telegramToken') }}</label>
               <div class="d-flex gap-2 align-items-center">
-                <BFormInput v-model="notifyConfig.telegramToken" type="password"
+                <BFormInput id="monitoring-notify-telegramToken" v-model="notifyConfig.telegramToken" type="password"
                             :placeholder="notifyConfig.telegramTokenSet ? t('monitoring.notify.secretPresent') : ''" />
                 <button v-if="notifyConfig.telegramTokenSet && !notifyConfig.telegramToken"
                         type="button" class="btn-link-danger"
@@ -499,37 +499,37 @@
                   {{ t('common.clear') }}
                 </button>
               </div>
-              <label class="form-label mt-2">{{ t('monitoring.notify.telegramChatId') }}</label>
-              <BFormInput v-model="notifyConfig.telegramChatId" />
+              <label for="monitoring-notify-telegramChatId" class="form-label mt-2">{{ t('monitoring.notify.telegramChatId') }}</label>
+              <BFormInput id="monitoring-notify-telegramChatId" v-model="notifyConfig.telegramChatId" />
             </div>
 
             <div v-if="notifyConfig.channels & 4" class="col-12 mt-3">
               <h4>{{ t('monitoring.notify.smtpSection') }}</h4>
               <div class="row g-3">
                 <div class="col-md-8">
-                  <label class="form-label">{{ t('monitoring.notify.smtpServer') }}</label>
-                  <BFormInput v-model="notifyConfig.smtpServer" />
+                  <label for="monitoring-notify-smtpServer" class="form-label">{{ t('monitoring.notify.smtpServer') }}</label>
+                  <BFormInput id="monitoring-notify-smtpServer" v-model="notifyConfig.smtpServer" />
                 </div>
                 <div class="col-md-4">
-                  <label class="form-label">{{ t('monitoring.notify.smtpPort') }}</label>
-                  <BFormInput v-model.number="notifyConfig.smtpPort" type="number" min="1" max="65535" />
+                  <label for="monitoring-notify-smtpPort" class="form-label">{{ t('monitoring.notify.smtpPort') }}</label>
+                  <BFormInput id="monitoring-notify-smtpPort" v-model.number="notifyConfig.smtpPort" type="number" min="1" max="65535" />
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label">{{ t('monitoring.notify.smtpTls') }}</label>
-                  <select class="form-select" v-model.number="notifyConfig.smtpTls">
+                  <label for="monitoring-notify-smtpTls" class="form-label">{{ t('monitoring.notify.smtpTls') }}</label>
+                  <select id="monitoring-notify-smtpTls" class="form-select" v-model.number="notifyConfig.smtpTls">
                     <option :value="0">{{ t('monitoring.notify.smtpTlsNone') }}</option>
                     <option :value="1">{{ t('monitoring.notify.smtpTlsStarttls') }}</option>
                     <option :value="2">{{ t('monitoring.notify.smtpTlsImplicit') }}</option>
                   </select>
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label">{{ t('monitoring.notify.smtpUser') }}</label>
-                  <BFormInput v-model="notifyConfig.smtpUser" />
+                  <label for="monitoring-notify-smtpUser" class="form-label">{{ t('monitoring.notify.smtpUser') }}</label>
+                  <BFormInput id="monitoring-notify-smtpUser" v-model="notifyConfig.smtpUser" />
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label">{{ t('monitoring.notify.smtpPassword') }}</label>
+                  <label for="monitoring-notify-smtpPassword" class="form-label">{{ t('monitoring.notify.smtpPassword') }}</label>
                   <div class="d-flex gap-2 align-items-center">
-                    <BFormInput v-model="notifyConfig.smtpPassword" type="password"
+                    <BFormInput id="monitoring-notify-smtpPassword" v-model="notifyConfig.smtpPassword" type="password"
                                 :placeholder="notifyConfig.smtpPasswordSet ? t('monitoring.notify.secretPresent') : ''" />
                     <button v-if="notifyConfig.smtpPasswordSet && !notifyConfig.smtpPassword"
                             type="button" class="btn-link-danger"
@@ -539,12 +539,12 @@
                   </div>
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label">{{ t('monitoring.notify.smtpFrom') }}</label>
-                  <BFormInput v-model="notifyConfig.smtpFrom" />
+                  <label for="monitoring-notify-smtpFrom" class="form-label">{{ t('monitoring.notify.smtpFrom') }}</label>
+                  <BFormInput id="monitoring-notify-smtpFrom" v-model="notifyConfig.smtpFrom" />
                 </div>
                 <div class="col-md-6">
-                  <label class="form-label">{{ t('monitoring.notify.smtpTo') }}</label>
-                  <BFormInput v-model="notifyConfig.smtpTo" />
+                  <label for="monitoring-notify-smtpTo" class="form-label">{{ t('monitoring.notify.smtpTo') }}</label>
+                  <BFormInput id="monitoring-notify-smtpTo" v-model="notifyConfig.smtpTo" />
                 </div>
               </div>
             </div>
@@ -1005,7 +1005,7 @@ const runDiagnostic = async (target) => {
   border: 1px solid var(--color-warning-soft);
   border-radius: var(--radius-lg);
   background: var(--color-warning-soft);
-  color: var(--color-warning-strong);
+  color: var(--color-warning-text-strong);
 }
 
 .monitoring-resource-warning p {
@@ -1129,11 +1129,11 @@ const runDiagnostic = async (target) => {
 }
 
 .diag-row.failed .diag-message {
-  color: var(--color-danger);
+  color: var(--color-danger-text);
 }
 
 .diag-row.ok .diag-message {
-  color: var(--color-success);
+  color: var(--color-success-text);
 }
 
 .settings-card {
@@ -1245,9 +1245,9 @@ const runDiagnostic = async (target) => {
 .bg-danger-light { background-color: var(--color-danger-light); }
 .bg-success-light { background-color: var(--color-success-light); }
 .bg-info-light { background-color: var(--color-info-light); }
-.text-danger { color: var(--color-danger); }
-.text-success { color: var(--color-success); }
-.text-info { color: var(--color-info); }
+.text-danger { color: var(--color-danger-text); }
+.text-success { color: var(--color-success-text); }
+.text-info { color: var(--color-info-text); }
 
 .form-text {
   font-size: var(--fs-xs);
@@ -1272,7 +1272,7 @@ const runDiagnostic = async (target) => {
 
 .alert-warning-soft {
   background: var(--color-warning-light);
-  color: var(--color-warning);
+  color: var(--color-warning-text);
   border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
   border-radius: var(--radius-lg);
   padding: 10px 14px;
@@ -1305,7 +1305,7 @@ const runDiagnostic = async (target) => {
 }
 
 .btn-link-danger {
-  color: var(--color-danger);
+  color: var(--color-danger-text);
   font-size: var(--fs-xs);
   font-weight: var(--font-weight-semibold);
   text-decoration: none;
@@ -1330,11 +1330,11 @@ const runDiagnostic = async (target) => {
 }
 
 .pem-feedback.is-error {
-  color: var(--color-danger);
+  color: var(--color-danger-text);
 }
 
 .pem-feedback.is-ok {
-  color: var(--color-success);
+  color: var(--color-success-text);
 }
 
 .cert-status-row {
@@ -1347,7 +1347,7 @@ const runDiagnostic = async (target) => {
 }
 
 .cert-present-hint {
-  color: var(--color-success);
+  color: var(--color-success-text);
   font-size: var(--fs-xs);
   font-weight: var(--font-weight-semibold);
   min-width: 0;
