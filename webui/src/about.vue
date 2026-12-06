@@ -111,7 +111,7 @@ const sysInfoStore = useSysInfoStore()
 
 onMounted(() => {
   sysInfoStore.update().catch((error) => {
-    console.warn('Failed to load system info on about page:', error)
+    console.warn('Failed to load system info on about page:', error.response?.status || error.message)
   })
 })
 
@@ -188,7 +188,7 @@ const libs = ref([
 }
 
 .info-card a {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   text-decoration: none;
   font-weight: var(--font-weight-medium);
 }
@@ -205,7 +205,7 @@ const libs = ref([
   background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  color: var(--color-primary) !important;
+  color: var(--color-primary-text) !important;
   font-weight: var(--font-weight-semibold);
   transition: all var(--transition-fast);
   width: fit-content;

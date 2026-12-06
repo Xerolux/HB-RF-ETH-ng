@@ -57,7 +57,7 @@
               {{ t('changePassword.passwordTooShort') }}
             </BFormInvalidFeedback>
             <BFormInvalidFeedback v-else-if="v$.newPassword.password_validator.$invalid">
-              {{ t('changePassword.passwordRequirements') }}
+              {{ t('changePassword.passwordPolicy') }}
             </BFormInvalidFeedback>
           </BFormGroup>
 
@@ -112,6 +112,7 @@ import { useVuelidate } from '@vuelidate/core'
 import { required, minLength, sameAs, helpers } from '@vuelidate/validators'
 import axios from 'axios'
 import { useLoginStore } from './stores.js'
+import { changePasswordErrorText } from './composables/changePasswordError'
 
 const { t } = useI18n()
 
@@ -124,7 +125,9 @@ const confirmPassword = ref('')
 const error = ref(null)
 const loading = ref(false)
 
-const password_validator = helpers.regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/)
+// Mirrors the firmware limit: 8 to 32 characters with upper case, lower case
+// and a digit.
+const password_validator = helpers.regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,32}$/)
 
 const rules = computed(() => ({
   currentPassword: { required },
@@ -159,9 +162,7 @@ const handleSubmit = async () => {
       error.value = response.data.error || t('common.unknownError')
     }
   } catch (e) {
-    // The firmware sends validation errors as a plain-text body, not JSON
-    const data = e.response?.data
-    error.value = (typeof data === 'string' && data) || data?.message || e.message || t('changePassword.changeError')
+    error.value = changePasswordErrorText(e, t)
   } finally {
     loading.value = false
   }

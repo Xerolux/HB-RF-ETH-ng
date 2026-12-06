@@ -148,10 +148,14 @@
                   <div class="form-text">{{ windowText }}</div>
                 </div>
               </div>
-              <div class="form-check form-switch">
-                <input class="form-check-input" type="checkbox" role="switch" id="auto-idle"
-                       v-model="autoIdle" :disabled="configSaving" />
-                <label class="form-check-label" for="auto-idle">{{ t('firmware.autoIdleLabel') }}</label>
+              <div class="idle-switch">
+                <div class="idle-switch-row">
+                  <label class="idle-switch-label" for="auto-idle">{{ t('firmware.autoIdleLabel') }}</label>
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="auto-idle"
+                           v-model="autoIdle" :disabled="configSaving" />
+                  </div>
+                </div>
                 <div class="form-text">{{ t('firmware.autoIdleHelp') }}</div>
               </div>
             </template>
@@ -262,6 +266,7 @@ import UpdateOverview from './components/UpdateOverview.vue'
 import InstallProgress from './components/InstallProgress.vue'
 import ReleaseNotes from './components/ReleaseNotes.vue'
 import { useUpdateSearch } from './composables/useUpdateSearch'
+import { useEscapeToClose } from './composables/useEscapeToClose'
 
 const WEBUI_IMAGE_SIZE = 0x50000
 const ESP_IMAGE_MAGIC = 0xe9
@@ -447,6 +452,7 @@ const openInstallConfirm = async () => {
 const closeInstallConfirm = () => {
   if (!installStarting.value) showInstallConfirm.value = false
 }
+useEscapeToClose(showInstallConfirm, closeInstallConfirm)
 
 const confirmInstall = async () => {
   installStarting.value = true
@@ -614,7 +620,7 @@ onMounted(async () => {
 .header-text { min-width:0; flex:1; }
 .header-text h2 { margin:2px 0 0; font-size: var(--fs-lg); font-weight: var(--font-weight-semibold); }
 .header-text p { margin:.35rem 0 0; color:var(--color-text-secondary); }
-.kicker { color:var(--color-primary-strong); font-size:var(--fs-2xs); font-weight:var(--font-weight-heavy); text-transform:uppercase; letter-spacing:.04em; }
+.kicker { color:var(--color-primary-text-strong); font-size:var(--fs-2xs); font-weight:var(--font-weight-heavy); text-transform:uppercase; letter-spacing:.04em; }
 .card-body { padding:var(--card-padding); display:flex; flex-direction:column; gap:var(--space-4); }
 .muted-text { margin:0; color:var(--color-text-secondary); }
 .actions { display:flex; flex-wrap:wrap; gap:10px; }
@@ -636,6 +642,11 @@ onMounted(async () => {
 .install-panel { display:flex; flex-direction:column; gap:var(--space-3); }
 .auto-grid { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-3); }
 .form-text { color:var(--color-text-secondary); font-size:var(--fs-xs); }
+/* The shared .form-switch row is made for the toggle alone; label and help
+   text keep their own places so neither squeezes the other. */
+.idle-switch { display:flex; flex-direction:column; gap:var(--space-2); }
+.idle-switch-row { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); min-width:0; }
+.idle-switch-label { flex:1; min-width:0; font-weight:var(--font-weight-medium); cursor:pointer; }
 @media(max-width:600px){ .auto-grid { grid-template-columns:1fr; } }
 .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; z-index:1050; padding:var(--card-padding); }
 .modal-card { background:var(--color-surface); border-radius:var(--radius-lg); max-width:640px; width:100%; max-height:85vh; overflow-y:auto; padding:calc(var(--card-padding) * 1.25); display:flex; flex-direction:column; gap:var(--space-3); }

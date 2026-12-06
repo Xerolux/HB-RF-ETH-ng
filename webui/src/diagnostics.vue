@@ -492,7 +492,7 @@ onBeforeUnmount(() => {
 .header-text { min-width:0; flex:1; }
 .header-text h2 { margin:2px 0 0; font-size:var(--fs-lg); font-weight:var(--font-weight-semibold); }
 .header-text p { margin:.35rem 0 0; color:var(--color-text-secondary); }
-.kicker { color:var(--color-primary-strong); font-size:var(--fs-2xs); font-weight:var(--font-weight-heavy); text-transform:uppercase; letter-spacing:.04em; }
+.kicker { color:var(--color-primary-text-strong); font-size:var(--fs-2xs); font-weight:var(--font-weight-heavy); text-transform:uppercase; letter-spacing:.04em; }
 .card-body { padding:var(--card-padding); }
 .stat-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:var(--space-4); }
 .stat-grid.secondary { margin-top:var(--space-4); }
@@ -504,6 +504,14 @@ onBeforeUnmount(() => {
 .chip-ok { color:var(--color-success); }
 .chip-idle { color:var(--color-text-secondary); }
 .actions { display:flex; flex-wrap:wrap; gap:var(--space-3); margin-top:var(--space-4); }
+/* Phones: the refresh button moves under the description instead of sharing
+   the header row, where it squeezed the text into a column too narrow for
+   its longest words. 58px = icon width + header gap. */
+@media(max-width:600px){
+  .card-header { flex-wrap:wrap; }
+  .header-text { flex-basis:calc(100% - 60px); }
+  .card-header .tool-btn { margin-left:58px; }
+}
 .muted-text { color:var(--color-text-secondary); margin-top:var(--space-4); }
 
 /* Event journal */

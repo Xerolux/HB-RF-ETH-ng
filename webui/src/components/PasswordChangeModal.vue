@@ -44,7 +44,7 @@
             {{ t('changePassword.passwordTooShort') }}
           </BFormInvalidFeedback>
           <BFormInvalidFeedback v-else-if="v$.newPassword.password_validator.$invalid">
-            {{ t('changePassword.passwordRequirements') }}
+            {{ t('changePassword.passwordPolicy') }}
           </BFormInvalidFeedback>
         </BFormGroup>
 
@@ -109,6 +109,7 @@ import { useVuelidate } from '@vuelidate/core'
 import { required, minLength, sameAs, helpers } from '@vuelidate/validators'
 import axios from 'axios'
 import { useLoginStore } from '../stores.js'
+import { changePasswordErrorText } from '../composables/changePasswordError'
 
 const props = defineProps({
   modelValue: {
@@ -134,7 +135,9 @@ const confirmPassword = ref('')
 const error = ref(null)
 const loading = ref(false)
 
-const password_validator = helpers.regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/)
+// Mirrors the firmware limit: 8 to 32 characters with upper case, lower case
+// and a digit.
+const password_validator = helpers.regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,32}$/)
 
 const rules = computed(() => ({
   currentPassword: { required },
@@ -205,16 +208,7 @@ const handleSubmit = async () => {
       error.value = response.data.error || t('common.unknownError')
     }
   } catch (e) {
-    const data = e.response?.data
-    const errorKey = typeof data === 'object' ? data?.error : null
-    const translatedErrors = {
-      current_password_required: 'changePassword.currentPasswordRequired',
-      current_password_incorrect: 'changePassword.currentPasswordIncorrect',
-      invalid_new_password: 'changePassword.passwordTooShort',
-      unauthorized: 'changePassword.sessionExpired',
-      invalid_request: 'changePassword.changeError'
-    }
-    error.value = t(translatedErrors[errorKey] || 'changePassword.changeError')
+    error.value = changePasswordErrorText(e, t)
   } finally {
     loading.value = false
   }

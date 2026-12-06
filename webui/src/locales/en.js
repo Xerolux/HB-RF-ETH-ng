@@ -121,6 +121,7 @@ export default {
     loginFailed: 'Login failed',
     invalidCredentials: 'Invalid credentials',
     loginError: 'Login was not successful.',
+    tooManyAttempts: 'Too many login attempts. Please wait a minute and try again.',
     usernameRequired: 'Username is required',
     passwordRequired: 'Password is required',
     loggingIn: 'Logging in...',
@@ -635,6 +636,7 @@ export default {
     resourceWarningText: '{count} monitoring services are enabled. The ESP32 can usually handle this, but concurrent TLS connections and a manual firmware upload share heap and CPU; if problems occur, disable individual services or stagger tests.',
     save: 'Save',
     saving: 'Saving...',
+    unsavedLeave: 'You have unsaved changes. Leave this page anyway?',
     saveSuccess: 'Configuration saved successfully!',
     saveError: 'Error saving configuration!',
     checkmk: {
@@ -852,6 +854,7 @@ export default {
     changeError: 'Error changing password',
     passwordMismatch: 'Passwords do not match',
     passwordTooShort: 'Password must be at least 8 characters long and contain uppercase, lowercase letters and numbers.',
+    passwordPolicy: 'Use 8 to 32 characters with uppercase, lowercase, and a number.',
     passwordRequirements: 'Must contain uppercase, lowercase and numbers',
     passwordsDoNotMatch: 'Passwords do not match',
     warningMessage: 'This is your first login or the password is still set to "admin". For security reasons, you must change the password.',

@@ -236,6 +236,10 @@ const pollInstall = async epoch => {
 // 'unavailable', 'invalid_target') or 'network' when the request itself failed.
 const startInstall = async target => {
   if (installBusy.value) return 'busy'
+  // Leaving the page bumps the epoch while this request is in flight. The
+  // device still starts the install, but an answer that arrives afterwards
+  // must not restart polling on a page that is gone.
+  const epoch = pollingEpoch
   try {
     const response = await axios.post('/api/update/install', { target }, { timeout: 8000, silent: true })
     const outcome = response.data?.outcome || 'unavailable'
@@ -243,7 +247,7 @@ const startInstall = async target => {
       installPollErrors = 0
       installConnectionLost.value = false
       updateStatus.value = { ...updateStatus.value, install: { ...emptyInstall(), state: 'preparing', target } }
-      scheduleInstallPoll()
+      if (epoch === pollingEpoch) scheduleInstallPoll()
     }
     return outcome
   } catch {

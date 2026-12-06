@@ -100,10 +100,10 @@
       </div>
 
       <div class="header-actions">
-        <button class="icon-button" :title="t('nav.toggleTheme')" @click="themeStore.toggleTheme">
+        <button class="icon-button" :title="t('nav.toggleTheme')" :aria-label="t('nav.toggleTheme')" @click="themeStore.toggleTheme">
           <AppIcon :name="themeStore.theme === 'light' ? 'moon' : 'sun'" />
         </button>
-        <button class="icon-button mobile-menu-toggle" @click="mobileMenuOpen = !mobileMenuOpen">
+        <button class="icon-button mobile-menu-toggle" :aria-label="t('nav.mainMenu')" :aria-expanded="mobileMenuOpen ? 'true' : 'false'" @click="mobileMenuOpen = !mobileMenuOpen">
           <AppIcon :name="mobileMenuOpen ? 'close' : 'menu'" />
         </button>
       </div>
@@ -117,7 +117,7 @@
               <strong>HB-RF-ETH-ng</strong>
               <small>{{ deviceName }}</small>
             </div>
-            <button class="icon-button" @click="closeMobileMenu">
+            <button class="icon-button" :aria-label="t('common.close')" @click="closeMobileMenu">
               <AppIcon name="close" />
             </button>
           </div>
@@ -204,8 +204,10 @@
       no-close-on-esc
     >
       <p>{{ t('firmware.restartConfirm') }}</p>
+      <!-- The firmware always holds the link down for the restart sync; the
+           flashPause setting survives in old devices and backups but cannot
+           turn it off, so the hint must not depend on it. -->
       <BAlert
-        v-if="settingsStore.flashPause"
         variant="info"
         :model-value="true"
         fade
@@ -229,6 +231,7 @@ import { safeLocal } from '../composables/useSafeStorage'
 import { setBodyScrollLock } from '../composables/useBodyScrollLock'
 import { useDismissable } from '../composables/useDismissable'
 import { useUpdateSearch } from '../composables/useUpdateSearch'
+import { useEscapeToClose } from '../composables/useEscapeToClose'
 import BrandLogo from './BrandLogo.vue'
 
 const { t, te, locale } = useI18n()
@@ -295,6 +298,8 @@ const closeMobileMenu = () => {
   mobileMenuOpen.value = false
 }
 
+useEscapeToClose(mobileMenuOpen, closeMobileMenu)
+
 const changeLocale = (newLocale) => {
   locale.value = newLocale
   localeOpen.value = false
@@ -318,7 +323,7 @@ const performRestart = async () => {
     showRestartModal.value = false
     closeMobileMenu()
     uiStore.pushToast({ type: 'info', title: t('common.success'), message: t('firmware.restartingText'), duration: 1200 })
-    restartUiStore.start({ includeFlashPause: settingsStore.flashPause })
+    restartUiStore.start({ includeFlashPause: true })
   } catch (e) {
     console.error('Restart request failed', e)
     uiStore.pushToast({ type: 'error', title: t('common.error'), message: t('settings.restartError') })
@@ -332,14 +337,14 @@ onMounted(async () => {
       await sysInfoStore.update()
     }
   } catch (e) {
-    console.error('Failed to load sys info', e)
+    console.error('Failed to load sys info:', e.response?.status || e.message)
   }
 
   if (loginStore.isLoggedIn) {
     try {
       await settingsStore.ensureLoaded()
     } catch (e) {
-      console.error('Failed to load settings for restart sync state', e)
+      console.error('Failed to load settings for restart sync state:', e.response?.status || e.message)
     }
   }
 
@@ -358,8 +363,11 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  // Release the body scroll lock if a menu/modal was open when navigating away.
-  setBodyScrollLock(false)
+  // Release the body scroll lock if a menu/modal was open when navigating
+  // away. The menu and the restart dialog each took one lock, and both can
+  // still be open when the idle timeout ends the session.
+  if (mobileMenuOpen.value) setBodyScrollLock(false)
+  if (showRestartModal.value) setBodyScrollLock(false)
   disableLocaleDismiss()
   if (clockTimer) {
     clearInterval(clockTimer)
@@ -635,14 +643,14 @@ onUnmounted(() => {
  * confused with the red logout button next to it. */
 .utility-row.restart-row,
 .mobile-restart {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   border-color: var(--color-primary-soft);
 }
 
 .utility-row.restart-row:hover,
 .mobile-restart:hover {
   background: var(--color-primary-soft);
-  color: var(--color-primary-strong);
+  color: var(--color-primary-text-strong);
 }
 
 .utility-row.restart-row:disabled,

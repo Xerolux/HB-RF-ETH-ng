@@ -208,7 +208,7 @@ onMounted(() => {
   window.addEventListener('webui-status-changed', handleWebUiStatusChanged)
 
   sysInfoStore.update().catch((error) => {
-    console.warn('Failed to load system info on app mount:', error)
+    console.warn('Failed to load system info on app mount:', error.response?.status || error.message)
   })
 
 })

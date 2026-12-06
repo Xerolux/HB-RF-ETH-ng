@@ -42,6 +42,12 @@
 
   --color-warning-strong: #b5760f;
 
+  /* The accent as text. --color-primary* are tuned for fills and for light
+     surfaces; the dark New Design block re-derives both from the chosen
+     accent so the /theme picker keeps working. */
+  --color-primary-text: var(--color-primary);
+  --color-primary-text-strong: var(--color-primary-strong);
+
   --shadow-sm: 0 8px 20px rgba(31, 41, 55, 0.06);
   --shadow-md: 0 14px 34px rgba(31, 41, 55, 0.09);
   --shadow-lg: 0 22px 56px rgba(31, 41, 55, 0.13);
@@ -389,7 +395,7 @@ textarea {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--color-primary-strong);
+  color: var(--color-primary-text-strong);
   background: rgba(255, 255, 255, 0.74);
   border: 1px solid rgba(242, 106, 61, 0.18);
 }
@@ -776,7 +782,7 @@ textarea {
 }
 
 .btn-outline-primary {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .btn-outline-primary:hover:not(:disabled) {
@@ -1114,7 +1120,12 @@ body.newdesign-active[data-bs-theme="dark"] .newdesign-shell {
      bar live inside #app.newdesign-shell, so a token defined only on the body
      scope is shadowed. Mirror the overrides the body block declares.
      --color-primary* is intentionally NOT mirrored: it must inherit from
-     :root / <html> so the /theme accent picker keeps working in dark mode. */
+     :root / <html> so the /theme accent picker keeps working in dark mode.
+     The text variants are re-derived from it instead: as text on these panels
+     the accent depends greatly on the chosen colour and stays below AA for
+     most of them, its "strong" shade even more so. */
+  --color-primary-text: color-mix(in srgb, var(--color-primary) 52%, white);
+  --color-primary-text-strong: color-mix(in srgb, var(--color-primary) 48%, white);
   --color-sidebar: var(--newdesign-sidebar);
   --color-success: #55c271;
   --color-success-soft: rgba(85, 194, 113, 0.16);
@@ -1142,7 +1153,13 @@ body.newdesign-active[data-bs-theme="dark"] {
   --newdesign-shadow-lg: 0 10px 24px rgba(0, 0, 0, 0.5);
   /* Dark surface/text tokens only. --color-primary* is intentionally NOT set
      here — it inherits from :root / <html> so the /theme accent picker works
-     in dark mode too. */
+     in dark mode too. Text and line variants follow the dark shell block. */
+  --color-primary-text: color-mix(in srgb, var(--color-primary) 52%, white);
+  --color-primary-text-strong: color-mix(in srgb, var(--color-primary) 48%, white);
+  /* The aliases are declared on body.newdesign-active (not only on the
+     shell), so they have to be re-pointed here as well. */
+  --newdesign-primary: var(--color-primary-text);
+  --newdesign-primary-strong: var(--color-primary-text-strong);
   --color-success: #55c271;
   --color-success-soft: rgba(85, 194, 113, 0.16);
   --color-success-light: rgba(85, 194, 113, 0.16);
@@ -1733,7 +1750,7 @@ body.newdesign-active .newdesign-shell .github-link {
 }
 
 body.newdesign-active .newdesign-shell .link-icon {
-  color: var(--color-primary) !important;
+  color: var(--color-primary-text) !important;
 }
 
 /* ---- Change password specifics ---- */
@@ -1986,6 +2003,13 @@ body.newdesign-active .newdesign-shell .btn-outline-danger {
   box-shadow: none !important;
 }
 
+/* Bootstrap's outline-secondary grey is too dark to read as text on the dark
+   panels; use the secondary text colour there instead. */
+[data-bs-theme="dark"] body.newdesign-active .newdesign-shell .btn-outline-secondary,
+body.newdesign-active[data-bs-theme="dark"] .newdesign-shell .btn-outline-secondary {
+  color: var(--color-text-secondary) !important;
+}
+
 /* Bootstrap alert variants: soft flat fills instead of the heavy colored
    bars. Backgrounds use the existing *-soft tokens (defined in :root). */
 body.newdesign-active .newdesign-shell .alert-warning {
@@ -2021,8 +2045,9 @@ body.newdesign-active .newdesign-shell .form-check-input:not(.form-switch .form-
   border-color: var(--newdesign-border-strong) !important;
 }
 
-/* Generic links: accent colour, no underline by default. */
-body.newdesign-active .newdesign-shell a:not(.btn):not(.nav-link):not(.nav-item):not(.brand):not(.follow-x-btn):not(.sponsor-btn):not(.mobile-link):not(.utility-row):not(.status-chip):not(.mobile-locale) {
+/* Generic links: accent colour, no underline by default. The header's update
+   chip keeps its own white label: it sits on the accent fill itself. */
+body.newdesign-active .newdesign-shell a:not(.btn):not(.nav-link):not(.nav-item):not(.brand):not(.follow-x-btn):not(.sponsor-btn):not(.mobile-link):not(.utility-row):not(.status-chip):not(.mobile-locale):not(.ota-chip) {
   color: var(--newdesign-primary) !important;
   text-decoration: none !important;
 }
@@ -2071,7 +2096,7 @@ body.newdesign-active .newdesign-shell .diag-message {
 }
 
 body.newdesign-active .newdesign-shell .forgot-link {
-  color: var(--color-primary) !important;
+  color: var(--color-primary-text) !important;
 }
 
 body.newdesign-active .modal-content {

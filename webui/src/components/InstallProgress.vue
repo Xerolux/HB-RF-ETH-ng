@@ -30,8 +30,8 @@ const stateText = computed(() => t(({ preparing: 'firmware.installPreparing', do
 .install-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); list-style: none; padding: 0; margin: 0; }
 .install-steps li { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2); font-size: var(--fs-xs); color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .step-marker { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; }
-.current { color: var(--color-primary) !important; }
-.current .step-marker, .complete .step-marker { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary); }
+.current { color: var(--color-primary-text) !important; }
+.current .step-marker, .complete .step-marker { border-color: var(--color-primary-text); background: var(--color-primary-soft); color: var(--color-primary-text); }
 .install-progress-copy { display: flex; justify-content: space-between; gap: var(--space-3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .install-track { height: 8px; background: var(--color-bg-alt); overflow: hidden; border-radius: var(--radius-sm); }
 .install-track > span { display: block; height: 100%; background: var(--color-primary); }
