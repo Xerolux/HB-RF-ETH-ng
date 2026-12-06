@@ -500,8 +500,8 @@ onBeforeUnmount(() => {
 .stat-label { color:var(--color-text-secondary); font-size:var(--fs-xs); }
 .stat-value { font-size:var(--fs-xl); font-weight:var(--font-weight-semibold); font-family:var(--font-mono); }
 .stat-value small { font-size:var(--fs-xs); font-weight:var(--font-weight-medium); color:var(--color-text-secondary); }
-.stat-warn .stat-value { color:var(--color-warning-strong); }
-.chip-ok { color:var(--color-success); }
+.stat-warn .stat-value { color:var(--color-warning-text-strong); }
+.chip-ok { color:var(--color-success-text); }
 .chip-idle { color:var(--color-text-secondary); }
 .actions { display:flex; flex-wrap:wrap; gap:var(--space-3); margin-top:var(--space-4); }
 /* Phones: the refresh button moves under the description instead of sharing

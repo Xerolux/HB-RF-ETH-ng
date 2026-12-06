@@ -894,6 +894,8 @@ webuiUpdate: {
     levelInfo: 'Info',
     levelDebug: 'Debug',
   logLevelLabel: 'Livello di log (temporaneo):',
+  logLevelValue: 'Livello',
+  levelFilter: 'Filtra per livello',
   logLevelApply: 'Applica',
   logLevelHint: 'Imposta la verbosità di un modulo fino al prossimo riavvio — debug senza reflash.',
   logLevelApplied: '{tag} → {level} applicato',

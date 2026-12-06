@@ -147,7 +147,7 @@ const libs = ref([
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-sm);
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
   color: white;
   padding: var(--spacing-sm) var(--spacing-lg);
   border-radius: var(--radius-full);

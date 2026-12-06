@@ -246,11 +246,11 @@ const saveColor = (event) => themeStore.setPrimaryColor(event.target.value, true
 .preview-panel { border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; background: var(--color-bg); }
 .preview-header { display: flex; align-items: center; gap: 10px; padding: 14px 18px; background: var(--color-surface); border-bottom: 1px solid var(--color-border-light); }
 .preview-logo { width: 24px; height: 24px; border-radius: var(--radius-sm); background: var(--color-primary); }
-.preview-status { margin-left: auto; color: var(--color-success); font-size: var(--fs-xs); font-weight: var(--font-weight-bold); }
+.preview-status { margin-left: auto; color: var(--color-success-text); font-size: var(--fs-xs); font-weight: var(--font-weight-bold); }
 .preview-content { display: grid; grid-template-columns: repeat(2, 1fr) auto; gap: 14px; align-items: end; padding: 20px; }
 .preview-metric { position: relative; padding: 14px; border-radius: var(--radius-md); background: var(--color-surface); display: flex; justify-content: space-between; overflow: hidden; }
 .preview-metric i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--color-primary); }
-.preview-button { border: 0; border-radius: var(--radius-md); background: var(--color-primary); color: white; min-height: 48px; padding: 0 22px; font-weight: var(--font-weight-bold); }
+.preview-button { border: 0; border-radius: var(--radius-md); background: var(--color-primary-fill); color: white; min-height: 48px; padding: 0 22px; font-weight: var(--font-weight-bold); }
 
 /* Embedded mode (Settings → Design tab): the footnote alert sits a bit closer
    since there's no page-hero above it. */

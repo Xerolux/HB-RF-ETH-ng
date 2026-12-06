@@ -2208,26 +2208,30 @@ test('the login error banner can be dismissed', async ({ page }) => {
   await expect(page.locator('.login-alert')).toHaveCount(0)
 })
 
-// Visible buttons, links and switches without an accessible name: neither
-// aria-label, aria-labelledby or title, nor a wrapping or `for`-bound label,
-// nor any element text names them.
-const unnamedTriggers = () => [...document.querySelectorAll('button, a[href], input[type="checkbox"], input[type="radio"]')]
+// Visible controls without an accessible name: neither aria-label,
+// aria-labelledby or title, nor a wrapping or `for`-bound label, nor a
+// placeholder or button value names them (element text only for buttons and
+// links).
+const unnamedControls = () => [...document.querySelectorAll('button, a[href], input:not([type="hidden"]), select, textarea')]
   .filter(el => {
     const { width, height } = el.getBoundingClientRect()
     return width > 0 && height > 0 && getComputedStyle(el).visibility !== 'hidden'
   })
   .filter(el => {
     if (el.getAttribute('aria-label')?.trim() || el.getAttribute('title')?.trim()) return false
-    const reference = el.getAttribute('aria-labelledby')
-    if (reference && document.getElementById(reference)?.textContent.trim()) return false
+    const references = (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean)
+    if (references.map(id => document.getElementById(id)?.textContent.trim()).join(' ').trim()) return false
     if ([...(el.labels || [])].some(label => label.textContent.trim())) return false
-    return !el.textContent.trim()
+    if (['INPUT', 'TEXTAREA'].includes(el.tagName) && el.getAttribute('placeholder')?.trim()) return false
+    if (el.tagName === 'INPUT' && ['button', 'submit', 'reset'].includes(el.type) && el.value.trim()) return false
+    if (el.tagName === 'BUTTON' || el.tagName === 'A') return !el.textContent.trim()
+    return true
   })
   .map(el => `${el.tagName.toLowerCase()}${el.type ? `[${el.type}]` : ''}.${String(el.className).split(' ').slice(0, 2).join('.')}`)
 
-test('switches and icon-only buttons carry an accessible name', async ({ page }) => {
-  // A switch next to a loose label and an icon-only button were announced as
-  // an unnamed checkbox or button.
+test('every visible control carries an accessible name', async ({ page }) => {
+  // Switches next to a loose label, icon-only buttons and nearly every text
+  // field of the settings and monitoring forms were announced without a name.
   const respond = data => route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) })
   await page.route('**/settings.json**', respond({ settings }))
   await page.route('**/api/monitoring', respond({
@@ -2239,22 +2243,29 @@ test('switches and icon-only buttons carry an accessible name', async ({ page })
     syslog: { enabled: true, server: '' },
     notify: { enabled: true, channels: 3, eventMask: 0xfff, eventMaskSupported: 0xfff }
   }))
+  await page.route('**/api/loglevel**', respond({ tags: [{ tag: 'main', level: 'INFO' }, { tag: 'net', level: 'WARN' }] }))
 
+  // Third element: settings the route needs to render the state in question.
   const cases = [
-    ['/settings', 1280], ['/settings?tab=network', 1280], ['/monitoring', 1280],
-    ['/systemlog', 1280], ['/updates/firmware', 1280], ['/diagnostics', 1280], ['/', 375]
+    ['/', 1280], ['/about', 1280], ['/system-overview', 1280], ['/diagnostics', 1280],
+    ['/updates/firmware', 1280], ['/updates/webui', 1280], ['/systemlog', 1280], ['/monitoring', 1280],
+    ['/settings', 1280], ['/settings?tab=time', 1280], ['/settings?tab=backup', 1280], ['/settings?tab=design', 1280],
+    ['/settings?tab=network', 1280, { ...settings, useDHCP: false, enableIPv6: true }],
+    ['/theme', 1280], ['/change-password', 1280], ['/login', 1280],
+    ['/', 375], ['/settings', 375]
   ]
-  for (const [route, width] of cases) {
+  for (const [route, width, override] of cases) {
+    if (override) await page.route('**/settings.json**', respond({ settings: override }))
     await page.setViewportSize({ width, height: 800 })
     await page.goto(`${BASE_URL}${route}`)
     await page.waitForTimeout(800)
-    expect(await page.evaluate(unnamedTriggers), route).toEqual([])
+    expect(await page.evaluate(unnamedControls), route).toEqual([])
   }
 
   // The open phone navigation adds its own close button.
   await page.locator('.mobile-menu-toggle').click()
   await expect(page.locator('.mobile-panel')).toBeVisible()
-  expect(await page.evaluate(unnamedTriggers)).toEqual([])
+  expect(await page.evaluate(unnamedControls)).toEqual([])
 })
 
 test('the dismiss button of an alert is named in the active language', async ({ page }) => {
@@ -2795,4 +2806,150 @@ test('dark mode keeps accent-coloured text readable', async ({ page }) => {
     .map(result => `/login .reset-countdown: ${result.ratio.toFixed(2)}:1`))
 
   expect(failures).toEqual([])
+})
+
+// Text in dark mode below its WCAG threshold: 4.5:1, or 3:1 for large text.
+// Disabled controls are exempt; opacity on the way up is folded into the
+// foreground colour.
+const lowContrastText = () => {
+  const parse = colour => {
+    const rgb = colour.match(/^rgba?\(([^)]+)\)$/)
+    if (rgb) {
+      const p = rgb[1].split(/[ ,/]+/).filter(Boolean).map(Number)
+      return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }
+    }
+    const srgb = colour.match(/^color\(srgb ([^)]+)\)$/)
+    if (srgb) {
+      const p = srgb[1].trim().split(/[\s/]+/).map(Number)
+      return { r: p[0] * 255, g: p[1] * 255, b: p[2] * 255, a: p.length > 3 ? p[3] : 1 }
+    }
+    return null
+  }
+  const luminance = c => {
+    const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b)
+  }
+  const background = el => {
+    const stack = []
+    for (let e = el; e; e = e.parentElement) {
+      const c = parse(getComputedStyle(e).backgroundColor)
+      if (c && c.a > 0) { stack.push(c); if (c.a >= 0.99) break }
+    }
+    let base = { r: 255, g: 255, b: 255 }
+    if (stack.length) base = stack.pop()
+    for (const c of stack.reverse()) {
+      base = { r: c.r * c.a + base.r * (1 - c.a), g: c.g * c.a + base.g * (1 - c.a), b: c.b * c.a + base.b * (1 - c.a) }
+    }
+    return base
+  }
+  // Behind an open dialog only the dialog itself is readable; decorative
+  // glyphs such as a "•" separator carry no content.
+  const dialog = document.querySelector('.modal-backdrop') ? document.querySelector('.modal.show') : null
+  const rows = []
+  for (const el of document.body.querySelectorAll('*')) {
+    if (el.closest('script, style, svg, option, :disabled, .disabled, [aria-disabled="true"]')) continue
+    if (dialog && !dialog.contains(el)) continue
+    const own = [...el.childNodes].filter(node => node.nodeType === 3 && node.textContent.trim()).map(node => node.textContent.trim()).join(' ')
+    if (!own || !/[\p{L}\p{N}]/u.test(own)) continue
+    const style = getComputedStyle(el)
+    if (style.display === 'none' || style.visibility === 'hidden') continue
+    const rect = el.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) continue
+    // Only opacity above the nearest opaque surface counts: a card fading in
+    // (dashboard-arrive) takes its text with it, so the contrast inside stays.
+    let opacity = 1
+    for (let node = el; node && node !== document.body; node = node.parentElement) {
+      const layer = getComputedStyle(node)
+      const paint = parse(layer.backgroundColor)
+      if (node !== el && paint && paint.a >= 0.99) break
+      opacity *= Number(layer.opacity)
+    }
+    if (opacity === 0) continue
+    const size = parseFloat(style.fontSize)
+    const large = size >= 24 || (Number(style.fontWeight) >= 700 && size >= 18.66)
+    const fg = parse(style.color), bg = background(el)
+    if (!fg) continue
+    const alpha = fg.a * opacity
+    const effective = { r: fg.r * alpha + bg.r * (1 - alpha), g: fg.g * alpha + bg.g * (1 - alpha), b: fg.b * alpha + bg.b * (1 - alpha) }
+    const [hi, lo] = [luminance(effective), luminance(bg)].sort((a, b) => b - a)
+    const ratio = (hi + 0.05) / (lo + 0.05)
+    if (ratio < (large ? 3 : 4.5)) {
+      const name = typeof el.className === 'string' && el.className ? el.className.split(' ').slice(0, 2).join('.') : el.tagName
+      rows.push(`${ratio.toFixed(2)}:1 ${name} "${own.slice(0, 30)}" ${style.color}`)
+    }
+  }
+  return [...new Set(rows)]
+}
+
+test('dark mode keeps every text readable', async ({ page }) => {
+  // Status colours, brand labels in the sponsor dialog and white labels on
+  // accent fills were tuned for light surfaces.
+  await page.addInitScript(() => { localStorage.setItem('theme', 'dark'); localStorage.setItem('primaryColor', '#2F8B57') })
+  const respond = data => route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) })
+  await page.route('**/api/**', respond({}))
+  await page.route('**/settings.json**', respond({ settings }))
+  await page.route('**/api/update/config**', respond({ mode: 'notify', channel: 'stable' }))
+  await page.route('**/api/monitoring', respond({
+    checkmk: { enabled: true, port: 6556, allowedHosts: '' },
+    mqtt: { enabled: true, tlsEnable: true, tlsSkipVerify: false, haDiscoveryEnabled: true, commandEnabled: true },
+    prometheus: { enabled: true, port: 9100 },
+    syslog: { enabled: true, server: '' },
+    notify: { enabled: true, channels: 3, eventMask: 0xfff, eventMaskSupported: 0xfff }
+  }))
+  await page.route('**/api/loglevel**', respond({ tags: [{ tag: 'main', level: 'INFO' }] }))
+  await page.route('**/api/update/status**', respond(idleUpdateStatus({
+    state: 'installing', install: { state: 'downloading', target: 'firmware', progress: 40 }
+  })))
+  await page.route('**/api/password-reset/start', respond({ success: true, expiresIn: 90 }))
+
+  const failures = []
+  const check = async label => failures.push(...(await page.evaluate(lowContrastText)).map(line => `${label} ${line}`))
+  const routes = [
+    '/', '/about', '/system-overview', '/diagnostics', '/updates/firmware', '/updates/webui', '/systemlog',
+    '/monitoring', '/settings', '/settings?tab=time', '/settings?tab=design', '/settings?tab=backup',
+    '/theme', '/change-password'
+  ]
+  for (const route of routes) {
+    await page.goto(`${BASE_URL}${route}`)
+    await page.waitForTimeout(1000)
+    await check(route)
+  }
+  // Static addresses, IPv6 and a password reset add their own text.
+  await page.route('**/settings.json**', respond({ settings: { ...settings, useDHCP: false, enableIPv6: true } }))
+  await page.goto(`${BASE_URL}/settings?tab=network`)
+  await page.waitForTimeout(1000)
+  await check('/settings?tab=network')
+  await page.goto(`${BASE_URL}/login`)
+  await page.locator('.forgot-link').click()
+  await expect(page.locator('.reset-countdown')).toBeVisible()
+  await check('/login')
+  // A finished and a failed installation colour the OTA chip themselves.
+  for (const state of ['success', 'error']) {
+    await page.route('**/api/update/status**', respond(idleUpdateStatus({ state: 'installing', install: { state, target: 'firmware' } })))
+    await page.goto(`${BASE_URL}/`)
+    await expect(page.locator('.ota-chip')).toHaveAttribute('data-state', state)
+    await check(`OTA chip "${state}"`)
+  }
+  // Toasts used to keep their light surface in dark mode.
+  await page.evaluate(() => {
+    document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('ui')
+      .pushToast({ type: 'success', title: 'Saved', message: 'Settings written to the device' })
+  })
+  await expect(page.locator('.app-toast')).toBeVisible()
+  await check('toast')
+  await page.getByRole('button', { name: 'Sponsor' }).last().click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await check('sponsor dialog')
+
+  expect(failures).toEqual([])
+})
+
+test('white text on accent fills stays readable in light mode', async ({ page }) => {
+  // The default orange alone reaches 3.04:1 with white; the fill token is
+  // darkened just far enough, in both modes.
+  await page.route('**/api/**', route => route.fulfill({ contentType: 'application/json', body: '{}' }))
+  await page.goto(`${BASE_URL}/change-password`)
+  await page.waitForTimeout(1000)
+  const ratios = await page.evaluate(contrastOf(['.btn-primary']))
+  expect(ratios.filter(result => result.ratio < 4.5)).toEqual([])
 })

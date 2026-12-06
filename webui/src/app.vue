@@ -399,7 +399,7 @@ onUnmounted(() => {
 
 .sponsor-btn:hover {
   background: var(--color-danger-soft);
-  color: var(--color-danger);
+  color: var(--color-danger-text);
   border-color: var(--color-danger);
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);

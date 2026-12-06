@@ -896,6 +896,8 @@ export default {
     levelInfo: 'Info',
     levelDebug: 'Debug',
   logLevelLabel: 'Log-Stufe (temporär):',
+  logLevelValue: 'Stufe',
+  levelFilter: 'Nach Stufe filtern',
   logLevelApply: 'Anwenden',
   logLevelHint: 'Setzt die Stufe eines Firmware-Moduls bis zum nächsten Neustart – ideal für Feld-Debugging, ohne neu zu flashen.',
   logLevelApplied: '{tag} → {level} übernommen',

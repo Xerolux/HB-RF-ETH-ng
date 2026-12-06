@@ -894,6 +894,8 @@ export default {
     levelInfo: 'Info',
     levelDebug: 'Debug',
   logLevelLabel: 'Niveau de log (temporaire) :',
+  logLevelValue: 'Niveau',
+  levelFilter: 'Filtrer par niveau',
   logLevelApply: 'Appliquer',
   logLevelHint: 'Définit la verbosité d’un module jusqu’au prochain redémarrage — débogage sans reflash.',
   logLevelApplied: '{tag} → {level} appliqué',

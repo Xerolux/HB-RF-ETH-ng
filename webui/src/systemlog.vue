@@ -60,9 +60,9 @@
       <div class="toolbar">
         <div class="search-field">
           <AppIcon name="search" />
-          <input v-model.trim="searchQuery" type="search" :placeholder="t('systemlog.searchPlaceholder')">
+          <input v-model.trim="searchQuery" type="search" :placeholder="t('systemlog.searchPlaceholder')" :aria-label="t('systemlog.searchPlaceholder')">
         </div>
-        <select v-model="levelFilter" class="level-filter">
+        <select v-model="levelFilter" class="level-filter" :aria-label="t('systemlog.levelFilter')">
           <option value="all">{{ t('systemlog.allLevels') }}</option>
           <option value="E">{{ t('systemlog.levelError') }}</option>
           <option value="W">{{ t('systemlog.levelWarning') }}</option>
@@ -75,13 +75,13 @@
            the device: a restart resets every override, by design. -->
       <div class="loglevel-card">
         <div class="loglevel-row">
-          <span class="loglevel-label">{{ t('systemlog.logLevelLabel') }}</span>
-          <select v-model="logLevelTag" class="loglevel-select" :disabled="logLevelTags.length === 0">
+          <label class="loglevel-label" for="loglevel-tag">{{ t('systemlog.logLevelLabel') }}</label>
+          <select id="loglevel-tag" v-model="logLevelTag" class="loglevel-select" :disabled="logLevelTags.length === 0">
             <option v-for="tag in logLevelTags" :key="tag.tag" :value="tag.tag">
               {{ tag.tag }} ({{ tag.level }})
             </option>
           </select>
-          <select v-model="logLevelValue" class="loglevel-select">
+          <select v-model="logLevelValue" class="loglevel-select" :aria-label="t('systemlog.logLevelValue')">
             <option v-for="lvl in ['DEFAULT','ERROR','WARN','INFO','DEBUG','VERBOSE']" :key="lvl" :value="lvl">{{ lvl }}</option>
           </select>
           <button class="tool-btn" type="button" :disabled="!logLevelTag || logLevelBusy" @click="applyLogLevel">
@@ -764,6 +764,12 @@ onUnmounted(() => {
   opacity: 0.55;
 }
 
+/* The translucent white above would turn into a light button that the light
+   dark-mode text cannot sit on. */
+[data-bs-theme="dark"] .tool-btn {
+  background: rgba(255, 255, 255, 0.06);
+}
+
 .toolbar {
   padding: 0 var(--spacing-lg) var(--spacing-md);
   display: flex;
@@ -798,10 +804,10 @@ onUnmounted(() => {
 .loglevel-feedback {
   margin: 6px 0 0;
   font-size: 0.85rem;
-  color: var(--color-success);
+  color: var(--color-success-text);
 }
 .loglevel-feedback.err {
-  color: var(--color-danger);
+  color: var(--color-danger-text);
 }
 
 .search-field {
@@ -878,11 +884,11 @@ onUnmounted(() => {
 }
 
 .log-line.warning {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 
 .log-line.error {
-  color: var(--color-danger);
+  color: var(--color-danger-text);
 }
 
 .line-copy {
@@ -910,7 +916,7 @@ onUnmounted(() => {
 }
 
 .bg-info-light { background-color: var(--color-info-light); }
-.text-info { color: var(--color-info); }
+.text-info { color: var(--color-info-text); }
 
 @media (max-width: 768px) {
   .settings-card {

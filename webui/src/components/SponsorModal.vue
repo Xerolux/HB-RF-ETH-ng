@@ -163,6 +163,20 @@ watch(showModal, (newVal) => {
   color: #cc0000;
 }
 
+/* The brand colours are too dark for the dark surfaces; they are lightened
+   just far enough to stay readable. */
+[data-bs-theme="dark"] .sponsor-option.paypal {
+  color: color-mix(in srgb, #0070ba 50%, white);
+}
+
+[data-bs-theme="dark"] .sponsor-option.bmc {
+  color: color-mix(in srgb, #9a7400 60%, white);
+}
+
+[data-bs-theme="dark"] .sponsor-option.tesla {
+  color: color-mix(in srgb, #cc0000 40%, white);
+}
+
 .sponsor-option.social {
   color: var(--color-text-secondary);
 }

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import axios from 'axios'
 import { safeLocal, safeSession } from './composables/useSafeStorage'
+import { accentFillColor } from './composables/contrastFill'
 
 const IDLE_TIMEOUT_MS = 5 * 60 * 1000
 
@@ -49,6 +50,7 @@ export const useThemeStore = defineStore('theme', {
       const color = isHexColor(this.primaryColor) ? this.primaryColor : DEFAULT_PRIMARY_COLOR
       const root = document.documentElement.style
       root.setProperty('--color-primary', color)
+      root.setProperty('--color-primary-fill', accentFillColor(color))
       root.setProperty('--color-primary-hover', shiftColor(color, -20))
       root.setProperty('--color-primary-strong', shiftColor(color, -42))
       root.setProperty('--color-primary-dark', shiftColor(color, -42))

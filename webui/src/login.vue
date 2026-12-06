@@ -145,7 +145,7 @@
         <small class="version-text">{{ sysInfoStore.currentVersion ? `v${sysInfoStore.currentVersion}` : t('common.loading') }}</small>
         <div class="links">
           <span>{{ t('login.footerCopyright') }}</span>
-          <span class="separator">•</span>
+          <span class="separator" aria-hidden="true">•</span>
           <a href="https://github.com/Xerolux/HB-RF-ETH-ng" target="_blank" rel="noopener noreferrer">{{ t('login.githubLink') }}</a>
         </div>
       </div>
@@ -468,7 +468,7 @@ const loginClick = async () => {
 }
 
 .error-text {
-  color: var(--color-danger);
+  color: var(--color-danger-text);
   font-size: var(--fs-xs);
   margin-top: -8px;
   margin-left: 12px;

@@ -48,6 +48,23 @@
   --color-primary-text: var(--color-primary);
   --color-primary-text-strong: var(--color-primary-strong);
 
+  /* Fill under white text: primary buttons, active navigation, the OTA chip.
+     useThemeStore.apply() re-derives it from the chosen accent so white stays
+     at 4.5:1; this is only the fallback until the store has run. */
+  --color-primary-fill: var(--color-primary);
+
+  /* Status colours as text. On light surfaces they are the base tokens; the
+     dark blocks lighten them instead of touching fills and icons. */
+  --color-danger-text: var(--color-danger);
+  --color-success-text: var(--color-success);
+  --color-warning-text: var(--color-warning);
+  --color-warning-text-strong: var(--color-warning-strong);
+  --color-info-text: var(--color-info);
+
+  /* Status fills under white text: the base colours are too light for that. */
+  --color-danger-fill: color-mix(in srgb, var(--color-danger) 88%, black);
+  --color-success-fill: color-mix(in srgb, var(--color-success) 65%, black);
+
   --shadow-sm: 0 8px 20px rgba(31, 41, 55, 0.06);
   --shadow-md: 0 14px 34px rgba(31, 41, 55, 0.09);
   --shadow-lg: 0 22px 56px rgba(31, 41, 55, 0.13);
@@ -132,6 +149,9 @@
   --color-text-muted: #7d8697;
   --color-text-inverse: #111723;
   --color-warning-strong: #f5c058;
+  --color-danger-text: color-mix(in srgb, var(--color-danger) 85%, white);
+  --color-success-text: color-mix(in srgb, var(--color-success) 95%, white);
+  --color-info-text: color-mix(in srgb, var(--color-info) 75%, white);
   --color-primary-soft: rgba(242, 106, 61, 0.16);
   --color-primary-light: rgba(242, 106, 61, 0.16);
   --color-success-soft: rgba(28, 169, 113, 0.16);
@@ -142,6 +162,8 @@
   --color-danger-light: rgba(224, 82, 71, 0.14);
   --color-info-soft: rgba(57, 113, 232, 0.16);
   --color-info-light: rgba(57, 113, 232, 0.16);
+  /* Bootstrap's own dark value for <code> stays below AA on soft panels. */
+  --bs-code-color: color-mix(in srgb, #e685b5 80%, white);
   --shadow-sm: 0 10px 22px rgba(0, 0, 0, 0.18);
   --shadow-md: 0 18px 42px rgba(0, 0, 0, 0.22);
   --shadow-lg: 0 28px 68px rgba(0, 0, 0, 0.28);
@@ -430,7 +452,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-strong));
+  background: linear-gradient(135deg, var(--color-primary-fill), var(--color-primary-strong));
   color: white;
   box-shadow: var(--shadow-sm);
 }
@@ -441,22 +463,22 @@ textarea {
 }
 
 .icon-badge.info {
-  color: var(--color-info);
+  color: var(--color-info-text);
   background: var(--color-info-soft);
 }
 
 .icon-badge.success {
-  color: var(--color-success);
+  color: var(--color-success-text);
   background: var(--color-success-soft);
 }
 
 .icon-badge.warning {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
   background: var(--color-warning-soft);
 }
 
 .icon-badge.danger {
-  color: var(--color-danger);
+  color: var(--color-danger-text);
   background: var(--color-danger-soft);
 }
 
@@ -486,25 +508,25 @@ textarea {
 }
 
 .status-chip.success {
-  color: var(--color-success);
+  color: var(--color-success-text);
   background: var(--color-success-soft);
   border-color: rgba(28, 169, 113, 0.14);
 }
 
 .status-chip.warning {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
   background: var(--color-warning-soft);
   border-color: rgba(232, 154, 36, 0.16);
 }
 
 .status-chip.danger {
-  color: var(--color-danger);
+  color: var(--color-danger-text);
   background: var(--color-danger-soft);
   border-color: rgba(224, 82, 71, 0.16);
 }
 
 .status-chip.info {
-  color: var(--color-info);
+  color: var(--color-info-text);
   background: var(--color-info-soft);
   border-color: rgba(57, 113, 232, 0.16);
 }
@@ -745,7 +767,7 @@ textarea {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-strong));
+  background: linear-gradient(135deg, var(--color-primary-fill), var(--color-primary-strong));
   color: white;
   box-shadow: 0 14px 28px rgba(242, 106, 61, 0.22);
 }
@@ -761,7 +783,7 @@ textarea {
 }
 
 .btn-danger {
-  background: linear-gradient(135deg, var(--color-danger), #c9443b);
+  background: linear-gradient(135deg, var(--color-danger-fill), #c9443b);
   color: white;
 }
 
@@ -1126,6 +1148,12 @@ body.newdesign-active[data-bs-theme="dark"] .newdesign-shell {
      most of them, its "strong" shade even more so. */
   --color-primary-text: color-mix(in srgb, var(--color-primary) 52%, white);
   --color-primary-text-strong: color-mix(in srgb, var(--color-primary) 48%, white);
+  /* Status text has to clear AA on its own soft fill as well, which is why
+     red takes half white. */
+  --color-danger-text: color-mix(in srgb, var(--color-danger) 50%, white);
+  --color-success-text: color-mix(in srgb, var(--color-success) 70%, white);
+  --color-warning-text: color-mix(in srgb, var(--color-warning) 70%, white);
+  --color-info-text: color-mix(in srgb, var(--color-info) 60%, white);
   --color-sidebar: var(--newdesign-sidebar);
   --color-success: #55c271;
   --color-success-soft: rgba(85, 194, 113, 0.16);
@@ -1135,7 +1163,7 @@ body.newdesign-active[data-bs-theme="dark"] .newdesign-shell {
   --color-surface: #2c2f33;
   --color-text: #f2f2f2;
   --color-text-secondary: #c5c8cc;
-  --color-text-muted: #90959c;
+  --color-text-muted: #a8adb3;
   --color-border: #474c51;
   --color-border-strong: #565c62;
 }
@@ -1441,13 +1469,13 @@ body.newdesign-active .newdesign-shell .warning-chip {
 body.newdesign-active .newdesign-shell .beta-badge {
   background: var(--color-warning-soft) !important;
   border-color: rgba(232, 154, 36, 0.22) !important;
-  color: var(--color-warning) !important;
+  color: var(--color-warning-text) !important;
 }
 
 body.newdesign-active .newdesign-shell .current-badge {
   background: var(--color-success-soft) !important;
   border-color: rgba(28, 169, 113, 0.22) !important;
-  color: var(--color-success) !important;
+  color: var(--color-success-text) !important;
 }
 
 /* Monitoring hero status chips: active services get the success-green tint so
@@ -1456,7 +1484,7 @@ body.newdesign-active .newdesign-shell .current-badge {
 body.newdesign-active .newdesign-shell .meta-chip.active {
   background: var(--color-success-soft) !important;
   border-color: var(--newdesign-hover-border) !important;
-  color: var(--color-success) !important;
+  color: var(--color-success-text) !important;
   font-weight: 700;
 }
 
@@ -1609,8 +1637,8 @@ body.newdesign-active .newdesign-shell .btn-primary,
 body.newdesign-active .newdesign-shell .save-btn,
 body.newdesign-active .newdesign-shell .security-save-btn,
 body.newdesign-active .newdesign-shell .submit-btn {
-  border-color: var(--color-primary) !important;
-  background: var(--color-primary) !important;
+  border-color: var(--color-primary-fill) !important;
+  background: var(--color-primary-fill) !important;
   color: #ffffff !important;
 }
 
@@ -1633,8 +1661,8 @@ body.newdesign-active .newdesign-shell .btn-load-file {
 
 body.newdesign-active .newdesign-shell .btn-danger,
 body.newdesign-active .newdesign-shell .btn-link-danger {
-  border-color: var(--color-danger) !important;
-  background: var(--color-danger) !important;
+  border-color: var(--color-danger-fill) !important;
+  background: var(--color-danger-fill) !important;
   color: #ffffff !important;
 }
 
@@ -1964,7 +1992,7 @@ body.newdesign-active.bare-layout .brand-logo {
   width: 56px;
   height: 56px;
   border-radius: var(--newdesign-radius-card, 8px) !important;
-  background: var(--color-primary) !important;
+  background: var(--color-primary-fill) !important;
   box-shadow: none !important;
 }
 

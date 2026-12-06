@@ -893,6 +893,8 @@ export default {
     levelInfo: 'Info',
     levelDebug: 'Debug',
   logLevelLabel: 'Log level (temporary):',
+  logLevelValue: 'Level',
+  levelFilter: 'Filter by level',
   logLevelApply: 'Apply',
   logLevelHint: 'Sets the verbosity of one firmware module until the next restart — field debugging without a reflash.',
   logLevelApplied: '{tag} → {level} applied',
