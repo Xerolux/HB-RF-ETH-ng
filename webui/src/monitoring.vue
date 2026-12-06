@@ -577,6 +577,7 @@ import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useMonitoringStore, useUiStore } from './stores.js'
 import { storeToRefs } from 'pinia'
+import { onBeforeRouteLeave } from 'vue-router'
 
 const { t, te } = useI18n()
 
@@ -806,6 +807,7 @@ function formatDiagnosticMessage(result) {
 }
 
 onMounted(async () => {
+  window.addEventListener('beforeunload', handleBeforeUnload)
   try {
     await monitoringStore.load()
     originalConfig.value = JSON.stringify({
@@ -828,7 +830,21 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   mounted = false
+  window.removeEventListener('beforeunload', handleBeforeUnload)
 })
+
+// Same protection as the settings page: this form can hold a long TLS
+// certificate or token, and leaving used to discard it without a word.
+onBeforeRouteLeave(() => {
+  if (!hasChanges.value) return true
+  return window.confirm(t('monitoring.unsavedLeave'))
+})
+
+const handleBeforeUnload = (event) => {
+  if (!hasChanges.value) return
+  event.preventDefault()
+  event.returnValue = ''
+}
 
 const serializeConfig = () => JSON.stringify({
   checkmk: { ...checkmkConfig.value },

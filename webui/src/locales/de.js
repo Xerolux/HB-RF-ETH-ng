@@ -121,6 +121,7 @@ export default {
     loginFailed: 'Anmeldung fehlgeschlagen',
     invalidCredentials: 'Ungültige Anmeldedaten',
     loginError: 'Anmelden war nicht erfolgreich.',
+    tooManyAttempts: 'Zu viele Anmeldeversuche. Bitte warten Sie eine Minute und versuchen Sie es erneut.',
     usernameRequired: 'Benutzername ist erforderlich',
     passwordRequired: 'Passwort ist erforderlich',
     loggingIn: 'Anmeldung läuft...',
@@ -636,6 +637,7 @@ export default {
     resourceWarningText: 'Es sind {count} Monitoring-Dienste aktiv. Der ESP32 kann das normalerweise bedienen, aber gleichzeitige TLS-Verbindungen und ein manueller Firmware-Upload teilen sich Heap und CPU; bei Problemen bitte einzelne Dienste deaktivieren oder Tests zeitlich versetzen.',
     save: 'Speichern',
     saving: 'Speichern...',
+    unsavedLeave: 'Sie haben ungespeicherte Änderungen. Seite trotzdem verlassen?',
     saveSuccess: 'Konfiguration erfolgreich gespeichert!',
     saveError: 'Fehler beim Speichern der Konfiguration!',
     checkmk: {
@@ -853,6 +855,7 @@ export default {
     changeError: 'Fehler beim Ändern des Passworts',
     passwordMismatch: 'Passwörter stimmen nicht überein',
     passwordTooShort: 'Das Passwort muss mindestens 8 Zeichen lang sein und Groß-/Kleinbuchstaben und Zahlen enthalten.',
+    passwordPolicy: 'Mindestens 8 bis maximal 32 Zeichen mit Großbuchstaben, Kleinbuchstaben und Zahl.',
     passwordRequirements: 'Muss Groß-/Kleinbuchstaben und Zahlen enthalten',
     passwordsDoNotMatch: 'Passwörter stimmen nicht überein',
     warningMessage: 'Dies ist Ihre erste Anmeldung oder das Passwort ist noch auf "admin". Aus Sicherheitsgründen müssen Sie das Passwort ändern.',

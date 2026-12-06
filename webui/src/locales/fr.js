@@ -121,6 +121,7 @@ export default {
     loginFailed: 'Échec de la connexion',
     invalidCredentials: 'Identifiants invalides',
     loginError: 'La connexion a échoué.',
+    tooManyAttempts: 'Trop de tentatives de connexion. Veuillez patienter une minute et réessayer.',
     usernameRequired: 'Le nom d\'utilisateur est requis',
     passwordRequired: 'Le mot de passe est requis',
     loggingIn: 'Connexion en cours...',
@@ -636,6 +637,7 @@ export default {
     resourceWarningText: '{count} services de surveillance sont activés. L\'ESP32 peut normalement le supporter, mais les connexions TLS simultanées et un téléversement manuel du micrologiciel partagent la mémoire et le CPU ; en cas de problème, désactivez certains services ou décalez les tests.',
     save: 'Enregistrer',
     saving: 'Enregistrement...',
+    unsavedLeave: 'Des modifications ne sont pas enregistrées. Quitter quand même ?',
     saveSuccess: 'Configuration enregistrée avec succès !',
     saveError: 'Erreur lors de l\'enregistrement de la configuration !',
     checkmk: {
@@ -853,6 +855,7 @@ export default {
     changeError: 'Erreur lors du changement de mot de passe',
     passwordMismatch: 'Les mots de passe ne correspondent pas',
     passwordTooShort: 'Le mot de passe doit comporter au moins 8 caractères et contenir des majuscules, des minuscules et des chiffres.',
+    passwordPolicy: 'Utilisez 8 à 32 caractères avec des majuscules, des minuscules et un chiffre.',
     passwordRequirements: 'Doit contenir des majuscules, des minuscules et des chiffres',
     passwordsDoNotMatch: 'Les mots de passe ne correspondent pas',
     warningMessage: 'Ceci est votre première connexion ou le mot de passe est toujours défini sur "admin". Pour des raisons de sécurité, vous devez changer le mot de passe.',

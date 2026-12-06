@@ -262,6 +262,7 @@ import UpdateOverview from './components/UpdateOverview.vue'
 import InstallProgress from './components/InstallProgress.vue'
 import ReleaseNotes from './components/ReleaseNotes.vue'
 import { useUpdateSearch } from './composables/useUpdateSearch'
+import { useEscapeToClose } from './composables/useEscapeToClose'
 
 const WEBUI_IMAGE_SIZE = 0x50000
 const ESP_IMAGE_MAGIC = 0xe9
@@ -447,6 +448,7 @@ const openInstallConfirm = async () => {
 const closeInstallConfirm = () => {
   if (!installStarting.value) showInstallConfirm.value = false
 }
+useEscapeToClose(showInstallConfirm, closeInstallConfirm)
 
 const confirmInstall = async () => {
   installStarting.value = true

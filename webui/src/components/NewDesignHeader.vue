@@ -229,6 +229,7 @@ import { safeLocal } from '../composables/useSafeStorage'
 import { setBodyScrollLock } from '../composables/useBodyScrollLock'
 import { useDismissable } from '../composables/useDismissable'
 import { useUpdateSearch } from '../composables/useUpdateSearch'
+import { useEscapeToClose } from '../composables/useEscapeToClose'
 import BrandLogo from './BrandLogo.vue'
 
 const { t, te, locale } = useI18n()
@@ -295,6 +296,8 @@ const closeMobileMenu = () => {
   mobileMenuOpen.value = false
 }
 
+useEscapeToClose(mobileMenuOpen, closeMobileMenu)
+
 const changeLocale = (newLocale) => {
   locale.value = newLocale
   localeOpen.value = false
@@ -332,14 +335,14 @@ onMounted(async () => {
       await sysInfoStore.update()
     }
   } catch (e) {
-    console.error('Failed to load sys info', e)
+    console.error('Failed to load sys info:', e.response?.status || e.message)
   }
 
   if (loginStore.isLoggedIn) {
     try {
       await settingsStore.ensureLoaded()
     } catch (e) {
-      console.error('Failed to load settings for restart sync state', e)
+      console.error('Failed to load settings for restart sync state:', e.response?.status || e.message)
     }
   }
 

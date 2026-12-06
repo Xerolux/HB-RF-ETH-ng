@@ -674,7 +674,7 @@
             variant="outline-secondary"
             size="lg"
             @click="resetToLoadedState"
-            :disabled="!hasUnsavedChanges"
+            :disabled="!hasUnsavedChanges || saving"
             class="discard-btn"
           >
             {{ t('settings.discard') }}
@@ -684,9 +684,10 @@
             variant="primary"
             size="lg"
             @click="saveSettingsClick"
-            :disabled="v$.$error || !hasUnsavedChanges"
+            :disabled="v$.$error || !hasUnsavedChanges || saving"
             class="save-btn"
           >
+            <span v-if="saving" class="spinner-border spinner-border-sm me-2"></span>
             {{ t('common.save') }}
           </BButton>
         </div>
@@ -939,6 +940,9 @@ const setLedProgramValue = (programId, value) => {
 const showError = ref(null)  // Can be null or a string with error message
 const showRestartModal = ref(false)
 const isRestarting = ref(false)
+// True while the save request is in flight; the footer buttons stay disabled
+// so the same settings cannot be posted twice.
+const saving = ref(false)
 const restartAfterSettingsSave = ref(false)
 const pendingRestartUrl = ref(null)
 const isRestoring = ref(false)
@@ -1350,7 +1354,7 @@ const runPing = async () => {
       ? { success: true, latency: data.latency_ms }
       : { success: false, error: data.error || 'internal' }
   } catch (error) {
-    console.error('Ping failed:', error)
+    console.error('Ping failed:', error.response?.status || error.message)
     pingResult.value = {
       success: false,
       error: error.response?.status === 401
@@ -1379,6 +1383,11 @@ const saveSettingsClick = async () => {
   }
 
   showError.value = null
+  if (saving.value) return
+
+  // One request at a time: until the snapshot is updated the form still
+  // counts as changed, so a second click used to post the same settings twice.
+  saving.value = true
 
   try {
     const settings = buildSettingsPayload()
@@ -1407,11 +1416,13 @@ const saveSettingsClick = async () => {
       title: t('common.error'),
       message: String(errorMsg)
     })
+  } finally {
+    saving.value = false
   }
 }
 
 const resetToLoadedState = () => {
-  if (!hasUnsavedChanges.value) return
+  if (!hasUnsavedChanges.value || saving.value) return
   loadSettings()
 }
 
@@ -1432,7 +1443,7 @@ const performRestart = async () => {
       reloadUrl: pendingRestartUrl.value
     })
   } catch (e) {
-    console.error("Restart request failed", e)
+    console.error('Restart request failed:', e.response?.status || e.message)
     uiStore.pushToast({ type: 'error', title: t('common.error'), message: t('settings.restartError') })
     isRestarting.value = false
   }
@@ -1470,7 +1481,7 @@ const downloadBackup = async () => {
     document.body.removeChild(link)
     window.URL.revokeObjectURL(url)
   } catch (error) {
-    console.error('Backup download failed:', error)
+    console.error('Backup download failed:', error.response?.status || error.message)
     uiStore.pushToast({ type: 'error', title: t('common.error'), message: t('settings.backupError') })
   }
 }

@@ -140,7 +140,7 @@
 
         <div class="card-body">
           <label class="file-drop" :class="{ disabled: busy, invalid: !!fileError }">
-            <input type="file" accept=".bin,application/octet-stream" :disabled="busy" @change="selectFile">
+            <input ref="fileInput" type="file" accept=".bin,application/octet-stream" :disabled="busy" @change="selectFile">
             <AppIcon name="upload" />
             <span>{{ selectedFile ? selectedFile.name : t('webuiUpdate.chooseFile') }}</span>
             <small v-if="selectedFile">{{ formatBytes(selectedFile.size) }}</small>
@@ -212,6 +212,7 @@ import UpdateOverview from './components/UpdateOverview.vue'
 import InstallProgress from './components/InstallProgress.vue'
 import ReleaseNotes from './components/ReleaseNotes.vue'
 import { useUpdateSearch } from './composables/useUpdateSearch'
+import { useEscapeToClose } from './composables/useEscapeToClose'
 
 const { t } = useI18n()
 
@@ -320,6 +321,7 @@ const openInstallConfirm = async () => {
 const closeInstallConfirm = () => {
   if (!installStarting.value) showInstallConfirm.value = false
 }
+useEscapeToClose(showInstallConfirm, closeInstallConfirm)
 
 const confirmInstall = async () => {
   installStarting.value = true
@@ -360,6 +362,7 @@ const progress = ref(0)
 const statusError = ref('')
 const fileError = ref('')
 const selectedFile = ref(null)
+const fileInput = ref(null)
 const firmwareVersion = ref('')
 const status = ref({
   partitionFound: false,
@@ -424,6 +427,9 @@ const refreshCachedStatus = async () => {
 const clearFile = () => {
   selectedFile.value = null
   fileError.value = ''
+  // Forget the picker's choice too, or the browser reports no change event
+  // when the same image is picked again.
+  if (fileInput.value) fileInput.value.value = ''
 }
 
 const selectFile = async event => {

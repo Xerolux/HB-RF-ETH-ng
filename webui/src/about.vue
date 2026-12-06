@@ -111,7 +111,7 @@ const sysInfoStore = useSysInfoStore()
 
 onMounted(() => {
   sysInfoStore.update().catch((error) => {
-    console.warn('Failed to load system info on about page:', error)
+    console.warn('Failed to load system info on about page:', error.response?.status || error.message)
   })
 })
 

@@ -245,7 +245,10 @@ export const useLoginStore = defineStore('login', {
       isLoggedIn: !!token && !sessionExpired,
       token: sessionExpired ? "" : token,
       passwordChanged: true, // Default to true to avoid blocking if unknown
-      lastActivity: sessionExpired ? Date.now() : lastActivity
+      lastActivity: sessionExpired ? Date.now() : lastActivity,
+      // Why the last login attempt failed: '' (none), 'invalid' or 'locked'
+      // (the device's login rate limit answered 429).
+      lastLoginError: ''
     }
   },
   actions: {
@@ -299,6 +302,9 @@ export const useLoginStore = defineStore('login', {
       } catch (error) {
         const status = error.response?.status || error.message
         console.error('Login failed:', status)
+        // 429 is the device's login rate limit, not a wrong password: let the
+        // page name it instead of reporting a failed attempt.
+        this.lastLoginError = error.response?.status === 429 ? 'locked' : 'invalid'
         // Don't throw - let caller handle the error via response
         return false
       }
@@ -310,6 +316,7 @@ export const useLoginStore = defineStore('login', {
         try {
           this.login(token)
           this.setPasswordChanged(passwordChanged)
+          this.lastLoginError = ''
         } catch (e) {
           console.error('login() state update failed:', e)
         }

@@ -2084,3 +2084,332 @@ test('the firmware upload countdown matches the firmware link-down window', asyn
   expect(firmwarePage).not.toContain('syncSeconds: 40')
   expect(app).toContain("t('firmware.restartFlashPauseHint', { seconds: restartUiStore.phaseDuration })")
 })
+
+// ---------------------------------------------------------------------------
+// Session token, login and form-state hardening
+// ---------------------------------------------------------------------------
+
+// Both update pages share one device-side search; these mocks put them in the
+// "update available" state in which the install confirmation can be opened.
+const availableUpdate = {
+  state: 'idle', everChecked: true, channel: 'stable', lastCheck: 1794400000,
+  runningFirmware: '2.3.1', runningWebui: '1.1.1', latestFirmware: '2.3.2', latestWebui: '1.1.2',
+  firmwareUpdateAvailable: true, webuiUpdateAvailable: true,
+  notesUrl: 'https://github.com/Xerolux/HB-RF-ETH-ng/releases/tag/v2.3.2'
+}
+
+async function mockUpdateCenter(page, { onUpdateStatus } = {}) {
+  const respond = data => route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) })
+  await page.route('**/api/**', respond({}))
+  await page.route('**/settings.json**', respond({ settings }))
+  await page.route('**/api/update/config**', respond({ mode: 'off', channel: 'stable' }))
+  await page.route('**/api/update/status**', async route => {
+    if (onUpdateStatus) await onUpdateStatus(route.request())
+    await respond(availableUpdate)(route)
+  })
+  await page.route('**/api/webui/status**', respond({
+    effectiveVersion: '1.1.1', valid: true, version: '1.1.1', partitionSize: 327680
+  }))
+}
+
+test('release notes are fetched without the admin token', async ({ page }) => {
+  // GitHub Pages rejects the CORS preflight that an Authorization header
+  // forces, so attaching the device token here never leaked it - it just made
+  // the changelog-before-install view fail on every real device.
+  const deviceAuth = []
+  const notesAuth = []
+  await mockUpdateCenter(page, {
+    onUpdateStatus: async request => { deviceAuth.push((await request.allHeaders()).authorization) }
+  })
+  await page.route('**/updates/notes/*.md', async route => {
+    notesAuth.push((await route.request().allHeaders()).authorization)
+    await route.fulfill({ body: '# Improvements\n- Clearer status' })
+  })
+
+  await page.goto(`${BASE_URL}/updates/firmware`)
+  await page.getByRole('button', { name: 'Install now', exact: true }).click()
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Improvements', exact: true })).toBeVisible()
+
+  expect(notesAuth).toHaveLength(1)
+  expect(notesAuth[0]).toBeUndefined()
+  expect(deviceAuth.length).toBeGreaterThan(0)
+  expect(deviceAuth.every(value => value === 'Token device-secret-token')).toBe(true)
+})
+
+test('a logged request failure never prints the admin token', async ({ page }) => {
+  // An AxiosError carries the request config, headers included. Anyone pasting
+  // a console log into an issue would hand out the session.
+  await page.addInitScript(() => {
+    window.__loggedAuthorizations = []
+    for (const level of ['warn', 'error']) {
+      const original = console[level].bind(console)
+      console[level] = (...args) => {
+        for (const arg of args) {
+          const headers = arg?.config?.headers
+          for (const name of Object.keys(headers || {})) {
+            if (name.toLowerCase() === 'authorization' && headers[name]) {
+              window.__loggedAuthorizations.push(String(headers[name]))
+            }
+          }
+        }
+        original(...args)
+      }
+    }
+  })
+  const fail = route => route.fulfill({ status: 500, body: '' })
+  await page.route('**/sysinfo.json**', fail)
+  await page.route('**/settings.json**', fail)
+
+  await page.goto(`${BASE_URL}/about`)
+  await page.waitForTimeout(1500)
+
+  expect(await page.evaluate(() => window.__loggedAuthorizations)).toEqual([])
+})
+
+test('the login error banner can be dismissed', async ({ page }) => {
+  await page.route('**/login.json', route => route.fulfill({
+    status: 401, contentType: 'application/json', body: JSON.stringify({ isAuthenticated: false })
+  }))
+
+  await page.goto(`${BASE_URL}/login`)
+  await page.fill('input[name="username"]', 'admin')
+  await page.fill('input[type="password"]', 'Wrong123')
+  await page.click('.login-btn')
+  await expect(page.locator('.login-alert')).toContainText('Login was not successful.')
+
+  await page.locator('.login-alert .btn-close').click()
+  await expect(page.locator('.login-alert')).toHaveCount(0)
+})
+
+test('a login lockout is named instead of reported as wrong credentials', async ({ page }) => {
+  await page.route('**/login.json', route => route.fulfill({
+    status: 429, contentType: 'application/json',
+    body: JSON.stringify({ isAuthenticated: false, error: 'Too many login attempts. Please try again later.' })
+  }))
+
+  await page.goto(`${BASE_URL}/login`)
+  await page.fill('input[name="username"]', 'admin')
+  await page.fill('input[type="password"]', 'Secret123')
+  await page.click('.login-btn')
+
+  await expect(page.locator('.login-alert')).toContainText('Too many login attempts. Please wait a minute and try again.')
+  await expect(page.locator('.login-alert')).not.toContainText('Login was not successful.')
+})
+
+test('the login footer shows the loading label without a version prefix', async ({ page }) => {
+  await page.route('**/sysinfo.json**', route => route.fulfill({
+    contentType: 'application/json', body: JSON.stringify({ sysInfo: {} })
+  }))
+  await page.goto(`${BASE_URL}/login`)
+  await expect(page.locator('.version-text')).toHaveText('Loading...')
+
+  // With a known version the "v" prefix belongs to the number, not the label.
+  await page.route('**/sysinfo.json**', route => route.fulfill({
+    contentType: 'application/json', body: JSON.stringify({ sysInfo: { currentVersion: '2.4.4' } })
+  }))
+  await page.reload()
+  await expect(page.locator('.version-text')).toHaveText('v2.4.4')
+})
+
+test('the forced password change page names a wrong current password', async ({ page }) => {
+  await page.route('**/api/change-password', route => route.fulfill({
+    status: 403, contentType: 'application/json',
+    body: JSON.stringify({ success: false, error: 'current_password_incorrect' })
+  }))
+
+  await page.goto(`${BASE_URL}/change-password`)
+  const inputs = page.locator('.change-password-card input')
+  await inputs.nth(0).fill('Wrong123')
+  await inputs.nth(1).fill('Correct123')
+  await inputs.nth(2).fill('Correct123')
+  await page.locator('.change-password-card button[type="submit"]').click()
+
+  const alert = page.locator('.change-password-card .alert-danger')
+  await expect(alert).toContainText('The current password is incorrect.')
+  await expect(alert).not.toContainText('status code')
+})
+
+test('settings save disables both footer buttons while the request is in flight', async ({ page }) => {
+  let releaseSave = () => {}
+  const saveGate = new Promise(resolve => { releaseSave = resolve })
+  let posts = 0
+  await page.route('**/settings.json**', async route => {
+    if (route.request().method() === 'POST') {
+      posts++
+      await saveGate
+      await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true }) })
+      return
+    }
+    await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ settings }) })
+  })
+
+  await page.goto(`${BASE_URL}/settings`)
+  await page.getByRole('button', { name: 'Network' }).click()
+  const hostname = page.locator('label.form-label').filter({ hasText: /^Hostname$/ }).locator('..').locator('input')
+  const footer = page.locator('.floating-footer')
+  await hostname.fill('saved-host')
+  await footer.locator('.save-btn').click()
+
+  await expect(footer.locator('.save-btn')).toBeDisabled()
+  await expect(footer.locator('.discard-btn')).toBeDisabled()
+
+  releaseSave()
+  await expect.poll(() => posts).toBe(1)
+  await expect(footer.locator('.save-btn')).toBeDisabled()
+  await page.waitForTimeout(300)
+  expect(posts).toBe(1)
+})
+
+test('monitoring warns before leaving with unsaved changes', async ({ page }) => {
+  await page.route('**/api/monitoring', route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({
+      checkmk: { enabled: true, port: 6556, allowedHosts: '' },
+      mqtt: { enabled: false },
+      prometheus: { enabled: false },
+      syslog: { enabled: false },
+      notify: { enabled: false, channels: 0 }
+    })
+  }))
+
+  await page.goto(`${BASE_URL}/monitoring`)
+  const port = page.locator('input[type="number"]').first()
+  await port.fill('6557')
+  await expect(page.locator('.floating-footer .save-btn')).toBeVisible()
+
+  let dialogMessage = ''
+  page.once('dialog', dialog => { dialogMessage = dialog.message(); dialog.dismiss() })
+  await page.locator('a.nav-item[href="/"]').click()
+  expect(dialogMessage).toBe('You have unsaved changes. Leave this page anyway?')
+  await expect(page).toHaveURL(/\/monitoring$/)
+  await expect(port).toHaveValue('6557')
+
+  page.once('dialog', dialog => dialog.accept())
+  await page.locator('a.nav-item[href="/"]').click()
+  await expect(page).toHaveURL(`${BASE_URL}/`)
+})
+
+for (const target of ['firmware', 'webui']) {
+  test(`${target}: Escape closes the install confirmation`, async ({ page }) => {
+    await mockUpdateCenter(page)
+    await page.route('**/updates/notes/*.md', route => route.fulfill({ body: '# Improvements\n- Clearer status' }))
+
+    await page.goto(`${BASE_URL}/updates/${target}`)
+    await page.getByRole('button', { name: 'Install now', exact: true }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+}
+
+test('Escape closes the mobile navigation panel', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/settings.json**', route => route.fulfill({
+    contentType: 'application/json', body: JSON.stringify({ settings })
+  }))
+
+  await page.goto(`${BASE_URL}/`)
+  await page.locator('.mobile-menu-toggle').click()
+  await expect(page.locator('.mobile-panel')).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.mobile-panel')).toHaveCount(0)
+})
+
+test('the WebUI image picker can be reused after clearing the selection', async ({ page }) => {
+  await mockUpdateCenter(page)
+  await page.goto(`${BASE_URL}/updates/webui`)
+  const input = page.locator('.file-drop input[type="file"]')
+  const image = { name: 'webui_1.1.2.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(327680) }
+  await input.setInputFiles(image)
+  await expect(page.locator('.file-drop')).toContainText('webui_1.1.2.bin')
+
+  await page.getByRole('button', { name: 'Clear selection' }).click()
+  await expect(page.locator('.file-drop')).not.toContainText('webui_1.1.2.bin')
+  // A browser fires no change event for the file that is still selected, so
+  // the picker has to forget it as well.
+  await expect(input).toHaveValue('')
+
+  await input.setInputFiles(image)
+  await expect(page.locator('.file-drop')).toContainText('webui_1.1.2.bin')
+})
+
+// Both session-loss paths must hand the current page to the login route, so
+// the next login returns to it instead of dropping the user on the dashboard.
+async function expectReturnToNetworkSettings(page, loseSession) {
+  const respond = data => route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) })
+  let expired = false
+  await page.route('**/settings.json**', route => (expired ? route.fulfill({ status: 401, body: '' }) : respond({ settings })(route)))
+  await page.route('**/login.json', respond({ isAuthenticated: true, token: 'fresh-token', passwordChanged: true }))
+
+  await page.goto(`${BASE_URL}/settings?tab=network`)
+  await expect(page.locator('.floating-footer')).toBeVisible()
+  await loseSession(() => { expired = true })
+  await expect(page).toHaveURL(/\/login\?redirect=/)
+
+  expired = false
+  await page.fill('input[name="username"]', 'admin')
+  await page.fill('input[type="password"]', 'Secret123')
+  await page.click('.login-btn')
+  await expect(page).toHaveURL(`${BASE_URL}/settings?tab=network`)
+  await expect(page.locator('.floating-footer')).toBeVisible()
+}
+
+test('an expired session returns to the page after the next login', async ({ page }) => {
+  // The next authenticated request answers 401: the device forgot the token.
+  await expectReturnToNetworkSettings(page, async expire => {
+    expire()
+    await page.reload()
+  })
+})
+
+test('an idle timeout returns to the page after the next login', async ({ page }) => {
+  await page.clock.install()
+  await expectReturnToNetworkSettings(page, async expire => {
+    expire()
+    // The session stamps its last activity at document start. Jump past the
+    // idle timeout so the periodic check ends the session without any request.
+    await page.clock.fastForward('06:00')
+  })
+})
+
+for (const surface of ['page', 'modal']) {
+  test(`${surface}: a new password longer than 32 characters is rejected before it is sent`, async ({ page }) => {
+    // The firmware caps passwords at 32 characters; the client used to accept
+    // more and let the device reject it with a misleading "too short" text.
+    let posts = 0
+    await page.route('**/api/change-password', route => {
+      posts++
+      return route.fulfill({
+        status: 400, contentType: 'application/json',
+        body: JSON.stringify({ success: false, error: 'invalid_new_password' })
+      })
+    })
+    await page.route('**/settings.json**', route => route.fulfill({
+      contentType: 'application/json', body: JSON.stringify({ settings })
+    }))
+
+    if (surface === 'modal') {
+      await page.goto(`${BASE_URL}/settings`)
+      await page.getByRole('button', { name: 'Change Password' }).click()
+    } else {
+      await page.goto(`${BASE_URL}/change-password`)
+    }
+    const scope = surface === 'modal' ? page.getByRole('dialog') : page.locator('.change-password-card')
+    const tooLong = `A1${'a'.repeat(33)}`
+    await scope.locator('input[autocomplete="current-password"]').fill('Correct123')
+    const newPasswords = scope.locator('input[autocomplete="new-password"]')
+    await newPasswords.nth(0).fill(tooLong)
+    await newPasswords.nth(1).fill(tooLong)
+
+    // The modal keeps its Save button disabled for an invalid form; the page
+    // validates on submit.
+    const submit = scope.getByRole('button', { name: 'Change Password', exact: true })
+    if (surface === 'modal') await expect(submit).toBeDisabled()
+    else await submit.click()
+
+    await expect(scope.getByText('Use 8 to 32 characters with uppercase, lowercase, and a number.')).toBeVisible()
+    expect(posts).toBe(0)
+  })
+}

@@ -121,6 +121,7 @@ export default {
     loginFailed: 'Accesso fallito',
     invalidCredentials: 'Credenziali non valide',
     loginError: 'L\'accesso non è riuscito.',
+    tooManyAttempts: 'Troppi tentativi di accesso. Attendi un minuto e riprova.',
     usernameRequired: 'Il nome utente è obbligatorio',
     passwordRequired: 'La password è richiesta',
     loggingIn: 'Accesso in corso...',
@@ -636,6 +637,7 @@ webuiUpdate: {
     resourceWarningText: 'Ci sono {count} servizi di monitoraggio attivi. L\'ESP32 di norma riesce a gestirli, ma connessioni TLS simultanee e un caricamento manuale del firmware competono per heap e CPU; in caso di problemi disattiva singoli servizi o dilaziona i test nel tempo.',
     save: 'Salva',
     saving: 'Salvataggio...',
+    unsavedLeave: 'Hai modifiche non salvate. Uscire comunque?',
     saveSuccess: 'Configurazione salvata con successo!',
     saveError: 'Errore durante il salvataggio della configurazione!',
     checkmk: {
@@ -853,6 +855,7 @@ webuiUpdate: {
     changeError: 'Errore durante il cambio password',
     passwordMismatch: 'Le password non corrispondono',
     passwordTooShort: 'La password deve essere lunga almeno 8 caratteri e contenere maiuscole, minuscole e numeri.',
+    passwordPolicy: 'Da 8 a un massimo di 32 caratteri con maiuscole, minuscole e un numero.',
     passwordRequirements: 'Deve contenere maiuscole, minuscole e numeri',
     passwordsDoNotMatch: 'Le password non corrispondono',
     warningMessage: 'Questo è il tuo primo accesso o la password è ancora impostata su "admin". Per motivi di sicurezza, devi cambiare la password.',

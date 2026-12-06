@@ -55,9 +55,9 @@
               variant="danger"
               class="login-alert"
               dismissible
-              @close="showError = false"
+              @update:model-value="showError = false"
             >
-              {{ t('login.loginError') }}
+              {{ loginLocked ? t('login.tooManyAttempts') : t('login.loginError') }}
             </BAlert>
 
             <BButton
@@ -133,7 +133,7 @@
               variant="danger"
               class="login-alert"
               dismissible
-              @close="resetError = ''"
+              @update:model-value="resetError = ''"
             >
               {{ resetError }}
             </BAlert>
@@ -142,7 +142,7 @@
       </div>
 
       <div class="login-footer">
-        <small class="version-text">v{{ sysInfoStore.currentVersion || t('common.loading') }}</small>
+        <small class="version-text">{{ sysInfoStore.currentVersion ? `v${sysInfoStore.currentVersion}` : t('common.loading') }}</small>
         <div class="links">
           <span>{{ t('login.footerCopyright') }}</span>
           <span class="separator">•</span>
@@ -173,6 +173,9 @@ const sysInfoStore = useSysInfoStore()
 const username = ref('')
 const password = ref('')
 const showError = ref(false)
+// The device's rate limit (429) is reported in its own words, not as a
+// failed attempt.
+const loginLocked = ref(false)
 const loading = ref(false)
 const resetMode = ref(false)
 const resetStep = ref('idle')
@@ -311,6 +314,7 @@ const loginClick = async () => {
   if (v$.value.$error) return
 
   showError.value = false
+  loginLocked.value = false
   loading.value = true
 
   const success = await loginStore.tryLogin(username.value, password.value)
@@ -320,6 +324,7 @@ const loginClick = async () => {
     router.push(route.query.redirect || '/')
   } else {
     showError.value = true
+    loginLocked.value = loginStore.lastLoginError === 'locked'
     password.value = ''
     v$.value.$reset()
   }

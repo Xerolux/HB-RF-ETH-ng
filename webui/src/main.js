@@ -80,10 +80,22 @@ const i18n = createI18n({
 const translate = (key, params) => i18n.global.t(key, params)
 
 // Axios interceptors
+// The session token is a device credential and belongs on same-origin requests
+// only. Release notes come from GitHub Pages, which rejects the CORS preflight
+// an Authorization header forces - attaching it there never protected anything
+// and made the changelog view fail on every real device.
+const isSameOrigin = url => {
+  try {
+    return new URL(url, window.location.href).origin === window.location.origin
+  } catch {
+    return false
+  }
+}
+
 axios.interceptors.request.use(
   request => {
     const loginStore = useLoginStore()
-    if (loginStore.isLoggedIn) {
+    if (loginStore.isLoggedIn && isSameOrigin(request.url)) {
       request.headers['Authorization'] = 'Token ' + loginStore.token
     }
     if (!request.timeout) {
@@ -112,7 +124,9 @@ axios.interceptors.response.use(
           loginStore.logout()
         }
         if (router.currentRoute.value.path !== '/login') {
-          router.push('/login')
+          // Keep the page so the next login returns to it (the guard already
+          // does this for the idle-timeout and not-logged-in cases).
+          router.push({ path: '/login', query: { redirect: router.currentRoute.value.fullPath } })
         }
       }
       else if (error.response.status >= 500 && !silent) {
@@ -225,7 +239,7 @@ for (const eventName of activityEvents) {
 idleCheckInterval = window.setInterval(() => {
   const loginStore = useLoginStore()
   if (loginStore.isLoggedIn && loginStore.checkActivity()) {
-    router.push('/login')
+    router.push({ path: '/login', query: { redirect: router.currentRoute.value.fullPath } })
   }
 }, 30000)
 
