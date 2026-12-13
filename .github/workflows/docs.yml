@@ -28,13 +28,7 @@ jobs:
             **/*.md
             !node_modules
             !.pio
-          config: |
-            {
-              "default": true,
-              "MD013": false,
-              "MD033": false,
-              "MD041": false
-            }
+          config: .markdownlint.json
         continue-on-error: true
 
   check-links:
