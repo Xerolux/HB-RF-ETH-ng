@@ -1,7 +1,37 @@
 {
   "schema": 1,
-  "updatedAt": "2026-11-23T16:55:02Z",
+  "updatedAt": "2026-12-13T06:05:02Z",
   "releases": [
+    {
+      "version": "2.4.5",
+      "channel": "stable",
+      "isPrerelease": false,
+      "publishedAt": "2026-12-13T06:05:02Z",
+      "downloadUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/download/v2.4.5/firmware_2.4.5.bin",
+      "sha256": "64a311a4a8bb29e70bf63f7d832df9ff53749fab2ac38a495e174aa6cdc7378a",
+      "size": 1407120,
+      "releaseUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/tag/v2.4.5",
+      "notesUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/tag/v2.4.5",
+      "webui": {
+        "version": "1.2.2",
+        "design": "newdesign",
+        "apiVersion": 1,
+        "minFirmwareVersion": "2.3.1",
+        "downloadUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/download/v2.4.5/webui_1.2.2.bin",
+        "sha256": "e2fda78ae106a41eb8206a954689ea65c4c8a6851baac5bb4fb38bcec24a0a36",
+        "size": 327680,
+        "partition": "spiffs",
+        "format": 1,
+        "releaseUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/tag/v2.4.5",
+        "publishedAt": "2026-12-13T06:05:02Z"
+      },
+      "tagName": "v2.4.5",
+      "name": "HB-RF-ETH-ng v2.4.5",
+      "prerelease": false,
+      "assetName": "firmware_2.4.5.bin",
+      "webuiAssetName": "webui_1.2.2.bin",
+      "notesExcerpt": "## [2.4.5] - 2026-12-13 ### Upgrade notes - Back up the gateway configuration before updating. Installing the firmware restarts the gateway and briefly interrupts the CCU connection. This release ships with WebUI 1.2.2. ### Firmware fixes - **Monitoring settings save reliably under fragmented or tig\u2026"
+    },
     {
       "version": "2.4.4",
       "channel": "stable",
@@ -1451,35 +1481,6 @@
       "assetName": "firmware_2.2.6-Beta.2.bin",
       "webuiAssetName": "webui_1.0.0-Beta.15.bin",
       "notesExcerpt": "# \ud83d\ude80 HB-RF-ETH-ng v2.2.6-Beta.2 [![License](https://img.shields.io/github/license/Xerolux/HB-RF-ETH-ng)](LICENSE.md) [![Downloads](https://img.shields.io/github/downloads/Xerolux/HB-RF-ETH-ng/total)](https://github.com/Xerolux/HB-RF-ETH-ng/releases) > \u26a0\ufe0f **Pre-Release** - Testversion, Nutzung auf eig\u2026"
-    },
-    {
-      "version": "2.2.6-Beta.1",
-      "channel": "beta",
-      "isPrerelease": true,
-      "publishedAt": "2026-07-27T18:38:43Z",
-      "downloadUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/download/v2.2.6-Beta.1/firmware_2.2.6-Beta.1.bin",
-      "sha256": "b5dd1dc48fb33912a415f2edd3eee181c61091db2fb7bcba150a485c14bae7e5",
-      "releaseUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/tag/v2.2.6-Beta.1",
-      "notesUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/tag/v2.2.6-Beta.1",
-      "webui": {
-        "version": "1.0.0-Beta.15",
-        "design": "newdesign",
-        "apiVersion": 1,
-        "minFirmwareVersion": "2.2.5-Beta.1",
-        "downloadUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/download/v2.2.6-Beta.1/webui_1.0.0-Beta.15.bin",
-        "sha256": "1a6d79e3c207826fc6672633c6789d5b11b3a0c712459b2fc9744e27818a789e",
-        "size": 327680,
-        "partition": "spiffs",
-        "format": 1,
-        "releaseUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/tag/v2.2.6-Beta.1",
-        "publishedAt": "2026-07-27T18:38:43Z"
-      },
-      "tagName": "v2.2.6-Beta.1",
-      "name": "HB-RF-ETH-ng v2.2.6-Beta.1",
-      "prerelease": true,
-      "assetName": "firmware_2.2.6-Beta.1.bin",
-      "webuiAssetName": "webui_1.0.0-Beta.15.bin",
-      "notesExcerpt": "# \ud83d\ude80 HB-RF-ETH-ng v2.2.6-Beta.1 [![License](https://img.shields.io/github/license/Xerolux/HB-RF-ETH-ng)](LICENSE.md) [![Downloads](https://img.shields.io/github/downloads/Xerolux/HB-RF-ETH-ng/total)](https://github.com/Xerolux/HB-RF-ETH-ng/releases) > \u26a0\ufe0f **Pre-Release** - Testversion, Nutzung auf eig\u2026"
     }
   ]
 }
