@@ -662,10 +662,12 @@ esp_err_t checkmk_start(const checkmk_config_t *config)
                                   NULL, 5, &cmk_handle);
 
     if (ret != pdPASS) {
-        ESP_LOGE(TAG, "Failed to create CheckMK agent task");
+        ESP_LOGE(TAG, "Failed to create CheckMK agent task (free=%u, largest=%u)",
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
         checkmk_running.store(false, std::memory_order_release);
         xSemaphoreGive(lifecycle);
-        return ESP_FAIL;
+        return ESP_ERR_NO_MEM;
     }
 
     checkmk_task_handle.store(cmk_handle, std::memory_order_release);
@@ -2456,9 +2458,21 @@ struct monitoring_update_job_t {
     void *completion_context;
 };
 
+static constexpr uint32_t MON_UPDATE_CMD_RUN   = 1;
+static constexpr uint32_t MON_UPDATE_CMD_ABORT = 2;
+
 // Task that applies a pending config update asynchronously
 static void apply_config_task(void *pvParameters)
 {
+    // Wait for the scheduler to finish optional pre-start setup (such as
+    // detaching an async HTTP request) before touching *job or the gate.
+    uint32_t cmd = 0;
+    xTaskNotifyWait(0, 0, &cmd, portMAX_DELAY);
+    if (cmd != MON_UPDATE_CMD_RUN) {
+        vTaskDelete(NULL);
+        return;
+    }
+
     monitoring_update_job_t *job =
         static_cast<monitoring_update_job_t *>(pvParameters);
     esp_err_t update_result = monitoring_update_config(job->config);
@@ -2481,10 +2495,31 @@ static void apply_config_task(void *pvParameters)
     vTaskDelete(NULL);
 }
 
+// Apply configuration synchronously under the shared exclusion gate.
+// Used when heap pressure prevents creating the async worker task (issue #524).
+esp_err_t monitoring_apply_config_sync(const monitoring_config_t *config)
+{
+    if (config == NULL) return ESP_ERR_INVALID_ARG;
+    if (config_mutex == NULL) return ESP_ERR_INVALID_STATE;
+    if (!operation_try_begin(OperationState::MONITORING_UPDATE)) {
+        ESP_LOGW(TAG, "Synchronous monitoring update rejected while another operation is active");
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    esp_err_t update_result = monitoring_update_config(config);
+    if (update_result != ESP_OK) {
+        ESP_LOGE(TAG, "Synchronous monitoring config update failed: %s",
+                 esp_err_to_name(update_result));
+    }
+    operation_finish(OperationState::MONITORING_UPDATE);
+    return update_result;
+}
+
 // Schedule configuration update asynchronously - returns immediately, update runs in background
 esp_err_t monitoring_schedule_update_config(monitoring_config_t *config,
                                             monitoring_update_completion_t completion,
-                                            void *completion_context)
+                                            void *completion_context,
+                                            monitoring_update_prepare_t prepare)
 {
     if (config == NULL) return ESP_ERR_INVALID_ARG;
     if (config_mutex == NULL) return ESP_ERR_INVALID_STATE;
@@ -2499,27 +2534,47 @@ esp_err_t monitoring_schedule_update_config(monitoring_config_t *config,
     monitoring_update_job_t *job = static_cast<monitoring_update_job_t *>(
         malloc(sizeof(monitoring_update_job_t)));
     if (!job) {
-        ESP_LOGE(TAG, "Failed to allocate memory for async config update");
+        ESP_LOGW(TAG, "Failed to allocate memory for async config update (free=%u, largest=%u)",
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
         operation_finish(OperationState::MONITORING_UPDATE);
         return ESP_ERR_NO_MEM;
     }
     job->config             = config;
-    job->completion = completion;
+    job->completion         = completion;
     job->completion_context = completion_context;
 
     // 8192 bytes: NVS write + MQTT client init/stop/start + CheckMK socket
     // operations require significantly more than 4096 bytes of stack.
     // Priority 3 (below httpd=5): ensures the httpd task can still serve HTTP
     // requests while the config update is in progress.
-    BaseType_t ret = xTaskCreate(apply_config_task, "mon_update", 8192,
-                                 job, 3, NULL);
+    TaskHandle_t worker = NULL;
+    BaseType_t ret      = xTaskCreate(apply_config_task, "mon_update", 8192, job, 3, &worker);
     if (ret != pdPASS) {
-        ESP_LOGE(TAG, "Failed to create config update task");
+        ESP_LOGW(TAG, "Failed to create config update task (free=%u, largest=%u)",
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
         free(job);
         operation_finish(OperationState::MONITORING_UPDATE);
-        return ESP_FAIL;
+        return ESP_ERR_NO_MEM;
     }
 
+    if (prepare != NULL) {
+        esp_err_t prep_err = prepare(completion_context);
+        if (prep_err != ESP_OK) {
+            ESP_LOGW(TAG, "Async config update preparation failed (%s); aborting worker",
+                     esp_err_to_name(prep_err));
+            free(job);
+            xTaskNotify(worker, MON_UPDATE_CMD_ABORT, eSetValueWithOverwrite);
+            // Allow the aborted worker and IDLE task to reclaim its stack
+            // before the caller attempts a synchronous fallback.
+            vTaskDelay(pdMS_TO_TICKS(20));
+            operation_finish(OperationState::MONITORING_UPDATE);
+            return prep_err;
+        }
+    }
+
+    xTaskNotify(worker, MON_UPDATE_CMD_RUN, eSetValueWithOverwrite);
     ESP_LOGI(TAG, "Config update scheduled (async)");
     return ESP_OK;
 }

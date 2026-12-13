@@ -27,6 +27,7 @@
 #include "crash_blackbox.h"
 #include "settings.h"
 #include "metrics.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_http_client.h"
@@ -944,10 +945,12 @@ esp_err_t events_start(const notify_config_t *config)
     TaskHandle_t h = NULL;
     // 8 KB stack — SMTP path uses mbedtls + base64 helpers.
     if (xTaskCreate(events_task, "events", 8192, NULL, 3, &h) != pdPASS) {
-        ESP_LOGE(TAG, "task create failed");
+        ESP_LOGE(TAG, "task create failed (free=%u, largest=%u)",
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
         s_running.store(false, std::memory_order_release);
         xSemaphoreGive(lifecycle);
-        return ESP_FAIL;
+        return ESP_ERR_NO_MEM;
     }
     s_task.store(h, std::memory_order_release);
     xSemaphoreGive(lifecycle);

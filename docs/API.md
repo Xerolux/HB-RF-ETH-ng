@@ -521,6 +521,12 @@ and Home Assistant discovery JSON, so any other character is rejected.
 }
 ```
 
+**Error responses:**
+- `400 Bad Request` — invalid JSON or field validation error
+- `503 Service Unavailable` — another exclusive operation (OTA/update) is active, or insufficient free memory to start the requested monitoring workers
+- `507 Insufficient Storage` — NVS partition does not have enough space for the configuration
+- `500 Internal Server Error` — unexpected persistence or worker failure
+
 **Example:**
 ```bash
 curl -X POST http://192.168.1.100/api/monitoring \

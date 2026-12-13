@@ -184,6 +184,17 @@ Settings* monitoring_get_settings(void);
 // Update configuration (synchronous - blocks caller)
 esp_err_t monitoring_update_config(const monitoring_config_t *config);
 
+// Apply configuration synchronously under the shared OperationState::MONITORING_UPDATE
+// exclusion gate. Used as a low/fragmented-heap fallback when the asynchronous
+// worker task cannot be allocated (issue #524).
+esp_err_t monitoring_apply_config_sync(const monitoring_config_t *config);
+
+// Optional pre-start hook called by monitoring_schedule_update_config() only
+// after the exclusion gate is acquired and the async worker task exists (held
+// paused on a task notification). If it returns non-OK, the worker is aborted
+// without touching the config or invoking completion, and the error is returned.
+typedef esp_err_t (*monitoring_update_prepare_t)(void *context);
+
 // Completion runs in the bounded monitoring-update worker after persistence
 // and all runtime transitions have either succeeded or failed. The callback is
 // only owned/called when monitoring_schedule_update_config() returns ESP_OK.
@@ -192,10 +203,12 @@ typedef void (*monitoring_update_completion_t)(esp_err_t result,
 
 // Schedule configuration update asynchronously. Blocking service transitions
 // stay off the caller task; completion receives their final result. The worker
-// takes ownership of the malloc-allocated config only on ESP_OK.
+// takes ownership of the malloc-allocated config only on ESP_OK. Returns
+// ESP_ERR_NO_MEM when the worker task or async request copy cannot be allocated.
 esp_err_t monitoring_schedule_update_config(monitoring_config_t *config,
                                             monitoring_update_completion_t completion,
-                                            void *completion_context);
+                                            void *completion_context,
+                                            monitoring_update_prepare_t prepare = NULL);
 
 // Temporarily stop heap-heavy monitoring workers before activating an uploaded
 // firmware image. On success, paused_mask receives an opaque bitmask for
