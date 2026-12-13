@@ -753,7 +753,12 @@ static bool apply_monitoring_field(const mqtt_config_t *cfg, const char *command
         return true;
     }
     snprintf(ctx->topic_prefix, sizeof(ctx->topic_prefix), "%s", cfg->topic_prefix);
-    if (monitoring_schedule_update_config(config, monitoring_cmd_done, ctx) != ESP_OK) {
+    esp_err_t schedule_err = monitoring_schedule_update_config(config, monitoring_cmd_done, ctx);
+    if (schedule_err == ESP_ERR_NO_MEM) {
+        esp_err_t sync_err = monitoring_apply_config_sync(config);
+        free(config);
+        monitoring_cmd_done(sync_err, ctx);
+    } else if (schedule_err != ESP_OK) {
         free(config);
         free(ctx);
         reject(command, "schedule_failed");

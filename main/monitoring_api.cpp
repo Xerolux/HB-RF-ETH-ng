@@ -26,6 +26,7 @@
 #include "validation.h"
 #include "security_headers.h"
 #include "esp_err.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "nvs.h"
 #include "cJSON.h"
@@ -37,6 +38,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+static const char *TAG = "MONITORING_API";
 
 // Helper functions implemented in webui.cpp
 extern esp_err_t validate_auth(httpd_req_t *req);
@@ -256,8 +258,15 @@ esp_err_t get_monitoring_handler_func(httpd_req_t *req)
 }
 
 struct MonitoringUpdateResponse {
+    httpd_req_t *orig_req;
     httpd_req_t *req;
 };
+
+static esp_err_t monitoring_update_request_prepare(void *context)
+{
+    MonitoringUpdateResponse *response = static_cast<MonitoringUpdateResponse *>(context);
+    return httpd_req_async_handler_begin(response->orig_req, &response->req);
+}
 
 static void send_monitoring_update_result(httpd_req_t *req,
                                           esp_err_t update_result)
@@ -270,6 +279,10 @@ static void send_monitoring_update_result(httpd_req_t *req,
         httpd_resp_sendstr(
             req,
             "{\"error\":\"Insufficient storage for monitoring configuration\"}");
+    } else if (update_result == ESP_ERR_NO_MEM) {
+        httpd_resp_set_status(req, "503 Service Unavailable");
+        httpd_resp_sendstr(
+            req, "{\"error\":\"Insufficient free memory to apply monitoring configuration\"}");
     } else if (update_result == ESP_ERR_INVALID_STATE) {
         httpd_resp_set_status(req, "503 Service Unavailable");
         httpd_resp_sendstr(
@@ -771,32 +784,39 @@ esp_err_t post_monitoring_handler_func(httpd_req_t *req)
 
     cJSON_Delete(root);
 
-    // Stopping/restarting monitoring services can take several seconds. Keep
-    // it off the httpd task, but retain an async request copy so the client only
-    // receives success after runtime application and NVS persistence succeed.
+    // Stopping/restarting monitoring services can take several seconds. Prefer
+    // an async worker task so httpd stays responsive, detaching the HTTP request
+    // only after the worker exists. When a fragmented or low heap prevents
+    // creating the 8 KiB worker task or async request copy (issue #524), fall
+    // back to applying synchronously on the already-allocated 8 KiB httpd stack
+    // under the same OperationState::MONITORING_UPDATE exclusion gate.
     MonitoringUpdateResponse *response =
         static_cast<MonitoringUpdateResponse *>(
             calloc(1, sizeof(MonitoringUpdateResponse)));
-    if (response == NULL) {
-        return httpd_resp_send_err(
-            req, HTTPD_500_INTERNAL_SERVER_ERROR, "Out of memory");
-    }
-    if (httpd_req_async_handler_begin(req, &response->req) != ESP_OK) {
+    if (response != NULL) {
+        response->orig_req = req;
+        esp_err_t schedule_err =
+            monitoring_schedule_update_config(&config, monitoring_update_request_complete, response,
+                                              monitoring_update_request_prepare);
+        if (schedule_err == ESP_OK) {
+            config_heap.release();
+            return ESP_OK;
+        }
         free(response);
-        return httpd_resp_send_err(
-            req, HTTPD_500_INTERNAL_SERVER_ERROR,
-            "Could not detach monitoring update request");
+        if (schedule_err != ESP_ERR_NO_MEM) {
+            send_monitoring_update_result(req, schedule_err);
+            return ESP_OK;
+        }
     }
 
-    esp_err_t schedule_err = monitoring_schedule_update_config(
-        &config, monitoring_update_request_complete, response);
-    if (schedule_err != ESP_OK) {
-        // Once detached, every path must answer and complete the async copy.
-        monitoring_update_request_complete(schedule_err, response);
-    } else {
-        config_heap.release();
-    }
-
+    ESP_LOGW(TAG,
+             "Applying monitoring config synchronously due to low/fragmented heap "
+             "(free=%u, largest=%u)",
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
+    esp_err_t sync_err = monitoring_apply_config_sync(&config);
+    config_heap.reset();
+    send_monitoring_update_result(req, sync_err);
     return ESP_OK;
 }
 

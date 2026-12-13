@@ -405,10 +405,12 @@ esp_err_t prometheus_start(const prometheus_config_t *config)
     TaskHandle_t h = NULL;
     // 6 KB stack: response build + snprintf + sockaddr ops.
     if (xTaskCreate(prometheus_task, "prom_exp", 6144, NULL, 5, &h) != pdPASS) {
-        ESP_LOGE(TAG, "task create failed");
+        ESP_LOGE(TAG, "task create failed (free=%u, largest=%u)",
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
         s_running.store(false, std::memory_order_release);
         xSemaphoreGive(lifecycle);
-        return ESP_FAIL;
+        return ESP_ERR_NO_MEM;
     }
     s_task.store(h, std::memory_order_release);
     xSemaphoreGive(lifecycle);

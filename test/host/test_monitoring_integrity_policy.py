@@ -108,6 +108,22 @@ class MonitoringIntegrityPolicyTest(unittest.TestCase):
         self.assertIn("operation_active(OperationState::MONITORING_UPDATE)", gate)
         self.assertNotIn("std::atomic<bool>", gate)
 
+        sync_apply = section(
+            MONITORING,
+            "esp_err_t monitoring_apply_config_sync",
+            "// Schedule configuration update asynchronously",
+        )
+        self.assertIn(
+            "operation_try_begin(OperationState::MONITORING_UPDATE)", sync_apply
+        )
+        self.assertIn(
+            "operation_finish(OperationState::MONITORING_UPDATE)", sync_apply
+        )
+        self.assertLess(
+            sync_apply.index("monitoring_update_config(config)"),
+            sync_apply.index("operation_finish(OperationState::MONITORING_UPDATE)"),
+        )
+
         scheduler = section(
             MONITORING,
             "esp_err_t monitoring_schedule_update_config",
@@ -117,6 +133,7 @@ class MonitoringIntegrityPolicyTest(unittest.TestCase):
             "operation_try_begin(OperationState::MONITORING_UPDATE)", scheduler
         )
         self.assertNotIn("ota_operation_active()", scheduler)
+        self.assertIn("return ESP_ERR_NO_MEM;", scheduler)
 
     def test_loader_propagates_open_and_security_read_failures(self) -> None:
         loader = section(
@@ -159,6 +176,15 @@ class MonitoringIntegrityPolicyTest(unittest.TestCase):
 
     def test_http_success_is_sent_only_from_update_completion(self) -> None:
         self.assertIn("monitoring_update_completion_t", HEADER)
+        self.assertIn("monitoring_update_prepare_t", HEADER)
+        self.assertIn("monitoring_apply_config_sync", HEADER)
+
+        prepare = section(
+            API,
+            "static esp_err_t monitoring_update_request_prepare",
+            "static void send_monitoring_update_result",
+        )
+        self.assertIn("httpd_req_async_handler_begin", prepare)
 
         response = section(
             API,
@@ -169,6 +195,8 @@ class MonitoringIntegrityPolicyTest(unittest.TestCase):
         self.assertIn("update_result == ESP_OK", response)
         self.assertIn("ESP_ERR_NVS_NOT_ENOUGH_SPACE", response)
         self.assertIn('"507 Insufficient Storage"', response)
+        self.assertIn("ESP_ERR_NO_MEM", response)
+        self.assertIn("Insufficient free memory to apply monitoring configuration", response)
         self.assertIn("ESP_ERR_INVALID_STATE", response)
         self.assertIn('"503 Service Unavailable"', response)
         self.assertIn('"500 Internal Server Error"', response)
@@ -189,20 +217,30 @@ class MonitoringIntegrityPolicyTest(unittest.TestCase):
             "esp_err_t post_monitoring_handler_func",
             "httpd_uri_t get_monitoring_handler",
         )
-        self.assertLess(
-            post.index("httpd_req_async_handler_begin"),
-            post.index("monitoring_schedule_update_config"),
-        )
+        # Async detach happens inside prepare only after the worker task exists,
+        # so the low-heap synchronous fallback never touches async req state.
+        self.assertNotIn("httpd_req_async_handler_begin", post)
+        self.assertIn("monitoring_update_request_prepare", post)
         self.assertNotIn('"{\\"success\\":true}"', post)
-        self.assertIn(
-            "monitoring_update_request_complete(schedule_err, response)", post
+        self.assertIn("config_heap.release()", post)
+        self.assertIn("schedule_err != ESP_ERR_NO_MEM", post)
+        self.assertLess(
+            post.index("monitoring_apply_config_sync(&config)"),
+            post.index("send_monitoring_update_result(req, sync_err)"),
+        )
+        self.assertLess(
+            post.index("config_heap.reset()"),
+            post.index("send_monitoring_update_result(req, sync_err)"),
         )
 
-        self.assertIn("config_heap.release()", post)
         worker = section(
             MONITORING,
             "static void apply_config_task",
-            "// Schedule configuration update asynchronously",
+            "// Apply configuration synchronously",
+        )
+        self.assertLess(
+            worker.index("xTaskNotifyWait"),
+            worker.index("monitoring_update_config(job->config)"),
         )
         self.assertLess(
             worker.index("monitoring_update_config(job->config)"),
@@ -216,6 +254,24 @@ class MonitoringIntegrityPolicyTest(unittest.TestCase):
             worker.index("completion(update_result, completion_context)"),
             worker.index("operation_finish(OperationState::MONITORING_UPDATE)"),
         )
+
+    def test_monitoring_workers_report_no_mem_on_task_creation_failure(self) -> None:
+        syslog = (ROOT / "main" / "syslog.cpp").read_text(encoding="utf-8")
+        prometheus = (ROOT / "main" / "prometheus.cpp").read_text(encoding="utf-8")
+        events = (ROOT / "main" / "events.cpp").read_text(encoding="utf-8")
+        self.assertIn("SYSLOG_RAW_LINE_MAX = 256;", syslog)
+        self.assertIn("SYSLOG_STACK_PLAIN_BYTES = 4096;", syslog)
+        self.assertIn("SYSLOG_STACK_TLS_BYTES   = 6144;", syslog)
+        for name, source, start, end in (
+            ("checkmk_start", MONITORING, "esp_err_t checkmk_start", "esp_err_t checkmk_stop"),
+            ("syslog_start", syslog, "esp_err_t syslog_start", "esp_err_t syslog_stop"),
+            ("prometheus_start", prometheus, "esp_err_t prometheus_start", "esp_err_t prometheus_stop"),
+            ("events_start", events, "esp_err_t events_start", "esp_err_t events_stop"),
+        ):
+            with self.subTest(worker=name):
+                fn = section(source, start, end)
+                self.assertIn("return ESP_ERR_NO_MEM;", fn)
+                self.assertNotIn("return ESP_FAIL;", fn)
 
     def test_notification_diagnostic_uses_locked_snapshot(self) -> None:
         diagnostic = section(

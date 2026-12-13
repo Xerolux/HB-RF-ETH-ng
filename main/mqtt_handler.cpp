@@ -740,10 +740,11 @@ void mqtt_handler_publish_status(void)
     }
 
     // Heap details - useful for memory leak monitoring in HA graphs.
+    // Report byte-addressable DRAM (MALLOC_CAP_DEFAULT) so status/free_heap
+    // matches status/min_free_heap, CheckMK, WebUI and the heap watchdog
+    // instead of including ~55 KiB of un-mallocable 32-bit-only IRAM.
     {
-        multi_heap_info_t info;
-        heap_caps_get_info(&info, MALLOC_CAP_INTERNAL);
-        PUBLISH_UINT64("status/free_heap", info.total_free_bytes);
+        PUBLISH_UINT64("status/free_heap", esp_get_free_heap_size());
         PUBLISH_UINT64("status/min_free_heap", esp_get_minimum_free_heap_size());
     }
 

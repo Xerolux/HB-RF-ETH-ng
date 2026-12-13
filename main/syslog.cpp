@@ -26,6 +26,7 @@
 #include "monitoring.h"
 #include "crash_blackbox.h"
 #include "settings.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -37,6 +38,7 @@
 #include "mbedtls/net_sockets.h"
 #include "esp_crt_bundle.h"
 #include <atomic>
+#include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 #include <errno.h>
@@ -65,16 +67,22 @@ static SemaphoreHandle_t syslog_mutex()
 static std::atomic<bool>         s_running{false};
 static std::atomic<bool>         s_restart_requested{false};
 static std::atomic<TaskHandle_t> s_task{NULL};
+static std::atomic<uint32_t> s_task_stack_bytes{0};
 static std::atomic<uint32_t>     s_min_severity{7};
 static QueueHandle_t             s_queue = NULL;
 
-// The logging hot path only copies one bounded raw line. Parsing, wall-clock
-// access, hostname selection and RFC 5424 formatting all happen in the worker.
-static constexpr size_t SYSLOG_RAW_LINE_MAX = 384;
+// The logging hot path only copies one bounded raw line. log_vprintf() already
+// truncates every captured line to 255 bytes (char buf[256]), so sizing each
+// queue slot to 256 bytes keeps every delivered byte while saving 2 KiB of
+// contiguous heap in the 16-entry queue on the WROOM-32.
+static constexpr size_t SYSLOG_RAW_LINE_MAX = 256;
 struct syslog_entry {
     char  line[SYSLOG_RAW_LINE_MAX];
     size_t len;
 };
+
+static constexpr uint32_t SYSLOG_STACK_PLAIN_BYTES = 4096;
+static constexpr uint32_t SYSLOG_STACK_TLS_BYTES   = 6144;
 
 // Queue depth: 16 bounded raw entries. Halved from the original 32 to ease
 // heap pressure on the WROOM-32 (no PSRAM)
@@ -516,9 +524,10 @@ static void syslog_task(void *pv)
     TickType_t last_connect_fail_tick = 0;
     uint32_t connect_fail_count = 0;
 
-    // Persistent TLS session for the TLS transport. Allocated once on the
-    // worker's stack; mbedtls contexts inside it are set up lazily.
-    syslog_tls_session tls;
+    // Persistent TLS session for the TLS transport. Allocated lazily on the
+    // heap only when transport == TLS so UDP/TCP forwarding runs comfortably on
+    // a 4 KiB task stack without reserving mbedTLS structs on the stack.
+    syslog_tls_session *tls = NULL;
 
     while (s_running.load()) {
         struct syslog_entry e;
@@ -526,11 +535,10 @@ static void syslog_task(void *pv)
             // Idle: opportunistically release the TLS session's mbedtls
             // contexts if it has been quiet for a while, so the ~6-8 KB
             // returns to the heap. Re-connected on the next log line.
-            if (tls.handshake_ok) {
+            if (tls && tls->handshake_ok) {
                 const TickType_t now = xTaskGetTickCount();
-                if ((TickType_t)(now - tls.last_use_tick) >=
-                    SYSLOG_TLS_IDLE_CLOSE_TICKS) {
-                    syslog_tls_teardown(&tls);
+                if ((TickType_t)(now - tls->last_use_tick) >= SYSLOG_TLS_IDLE_CLOSE_TICKS) {
+                    syslog_tls_teardown(tls);
                 }
             }
             continue;
@@ -608,9 +616,9 @@ static void syslog_task(void *pv)
             // owns g_net_fetch_mutex while writing, and contending
             // for it (or opening a second TLS context) risks starving the
             // upload of heap. The log line is dropped; the queue keeps moving.
+            const bool tls_connected = (tls != NULL && tls->handshake_ok);
             if (!net_fetch_ota_active() && g_net_fetch_mutex &&
-                (tls.handshake_ok ||
-                 connect_fail_count == 0 ||
+                (tls_connected || connect_fail_count == 0 ||
                  tick_timeout_elapsed(last_connect_fail_tick,
                                       syslog_backoff_ticks(connect_fail_count)))) {
                 if (xSemaphoreTake(g_net_fetch_mutex, 0) == pdTRUE) {
@@ -619,9 +627,13 @@ static void syslog_task(void *pv)
                     // Recheck after ownership so no TLS setup begins while the
                     // lifecycle is already unwinding.
                     if (s_running.load(std::memory_order_acquire)) {
-                        const bool sent_ok = syslog_tls_send(&tls, s_cfg.server,
-                                                             s_cfg.port,
-                                                             wire, wire_len);
+                        if (tls == NULL) {
+                            tls = static_cast<syslog_tls_session *>(
+                                calloc(1, sizeof(syslog_tls_session)));
+                        }
+                        const bool sent_ok =
+                            tls != NULL &&
+                            syslog_tls_send(tls, s_cfg.server, s_cfg.port, wire, wire_len);
                         if (sent_ok) {
                             connect_fail_count = 0;
                         } else {
@@ -638,7 +650,11 @@ static void syslog_task(void *pv)
 
     if (tcp_sock >= 0) close(tcp_sock);
     if (udp_sock >= 0) close(udp_sock);
-    syslog_tls_teardown(&tls);
+    if (tls != NULL) {
+        syslog_tls_teardown(tls);
+        free(tls);
+        tls = NULL;
+    }
     ESP_LOGI(TAG, "syslog forwarder stopped");
     SemaphoreHandle_t mutex = syslog_mutex();
     xSemaphoreTake(mutex, portMAX_DELAY);
@@ -656,6 +672,7 @@ static void syslog_task(void *pv)
         continue;
     }
     s_running.store(false, std::memory_order_release);
+    s_task_stack_bytes.store(0, std::memory_order_release);
     s_task.store(NULL, std::memory_order_release);
     xSemaphoreGive(mutex);
     break;
@@ -685,6 +702,12 @@ esp_err_t syslog_start(const syslog_config_t *config)
     if (s_task.load(std::memory_order_acquire) != NULL) {
         const bool running = s_running.load(std::memory_order_acquire);
         if (!running) {
+            if (config->transport == 2 &&
+                s_task_stack_bytes.load(std::memory_order_acquire) < SYSLOG_STACK_TLS_BYTES) {
+                xSemaphoreGive(mutex);
+                ESP_LOGW(TAG, "syslog TLS restart waits for plain worker exit");
+                return ESP_ERR_INVALID_STATE;
+            }
             normalise_config(&s_pending_cfg, config);
             s_restart_requested.store(true, std::memory_order_release);
         }
@@ -704,7 +727,9 @@ esp_err_t syslog_start(const syslog_config_t *config)
         s_queue = xQueueCreate(QUEUE_DEPTH, sizeof(struct syslog_entry));
         if (!s_queue) {
             xSemaphoreGive(mutex);
-            ESP_LOGE(TAG, "queue create failed");
+            ESP_LOGE(TAG, "queue create failed (free=%u, largest=%u)",
+                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
+                     (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
             return ESP_ERR_NO_MEM;
         }
     }
@@ -715,14 +740,20 @@ esp_err_t syslog_start(const syslog_config_t *config)
     LogManager::instance().addSubscriber(syslog_subscriber);
 
     TaskHandle_t h = NULL;
-    // 6 KB stack: TLS path uses mbedtls which is stack-hungry.
-    if (xTaskCreate(syslog_task, "syslog", 6144, NULL, 4, &h) != pdPASS) {
-        ESP_LOGE(TAG, "task create failed");
+    // TLS needs a 6 KiB stack for mbedTLS handshakes; plain UDP/TCP does not
+    // touch mbedTLS and runs cleanly in 4 KiB, easing heap pressure on WROOM-32.
+    const uint32_t stack_bytes =
+        (s_cfg.transport == 2) ? SYSLOG_STACK_TLS_BYTES : SYSLOG_STACK_PLAIN_BYTES;
+    if (xTaskCreate(syslog_task, "syslog", stack_bytes, NULL, 4, &h) != pdPASS) {
+        ESP_LOGE(TAG, "task create failed (stack=%u, free=%u, largest=%u)", (unsigned)stack_bytes,
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
         LogManager::instance().removeSubscriber(syslog_subscriber);
         s_running.store(false, std::memory_order_release);
         xSemaphoreGive(mutex);
-        return ESP_FAIL;
+        return ESP_ERR_NO_MEM;
     }
+    s_task_stack_bytes.store(stack_bytes, std::memory_order_release);
     s_task.store(h, std::memory_order_release);
     xSemaphoreGive(mutex);
     return ESP_OK;
