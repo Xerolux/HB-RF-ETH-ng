@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.5] - 2026-12-13
+
+### Changes
+- fix(monitoring): fall back to synchronous apply under low/fragmented heap (#529)
+- chore(deps): fix CI workflows and update WebUI and flasher dependencies (#528)
+- chore: update WebUI manifest for webui-v1.2.2
+
 ## [2.4.4] - 2026-11-23
 
 ### Changes
