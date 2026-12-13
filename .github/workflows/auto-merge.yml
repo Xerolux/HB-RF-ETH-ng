@@ -1,13 +1,15 @@
 name: Dependabot auto-merge
 
 # Green patch/minor dependency bumps merge themselves; majors stay manual.
+# Uses workflow_run rather than pull_request_target so it complies with
+# GitHub's default pull_request_target restriction on public repositories and
+# never checks out untrusted PR code.
 # Lockfile-touching npm bumps serialize naturally: as soon as one merges,
 # the others conflict and Dependabot rebases them on its next cycle.
 
 on:
-  pull_request_target:
-    branches: [main]
-  check_suite:
+  workflow_run:
+    workflows: ["Build Firmware", "Pull Request Checks"]
     types: [completed]
 
 permissions:
@@ -15,30 +17,54 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: auto-merge-${{ github.event.pull_request.number || github.event.check_suite.head_sha }}
+  group: auto-merge-${{ github.event.workflow_run.head_sha }}
   cancel-in-progress: false
 
 jobs:
   auto-merge:
-    # check_suite events fire for every completed run on every branch; only
-    # proceed for the pull request's own head sha.
     if: >
-      github.actor == 'dependabot[bot]' &&
-      (github.event_name == 'pull_request_target' ||
-       github.event.check_suite.head_sha == github.event.pull_request.head.sha)
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch dependabot metadata
-        id: meta
-        uses: dependabot/fetch-metadata@v3
-        with:
-          skip-commit-verification: true
-
-      - name: Enable auto-merge for patch and minor updates
-        if: >
-          steps.meta.outputs.update-type == 'version-update:semver-patch' ||
-          steps.meta.outputs.update-type == 'version-update:semver-minor'
-        run: gh pr merge --auto --squash "$PR_URL"
+      - name: Enable auto-merge for green patch and minor Dependabot updates
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          PR_JSON="$(gh pr list -R "$REPO" --head "$HEAD_BRANCH" --state open --json number,url,author,headRefOid)"
+          PR_URL="$(printf '%s' "$PR_JSON" | jq -r --arg sha "$HEAD_SHA" '.[] | select(.headRefOid == $sha and (.author.login == "dependabot[bot]" or .author.login == "app/dependabot")) | .url' | head -n 1)"
+          PR_NUMBER="$(printf '%s' "$PR_JSON" | jq -r --arg sha "$HEAD_SHA" '.[] | select(.headRefOid == $sha and (.author.login == "dependabot[bot]" or .author.login == "app/dependabot")) | .number' | head -n 1)"
+          if [ -z "$PR_NUMBER" ]; then
+            echo "No open Dependabot PR matching $HEAD_BRANCH@$HEAD_SHA"
+            exit 0
+          fi
+          COMMITS_JSON="$(gh api "repos/$REPO/pulls/$PR_NUMBER/commits")"
+          NON_BOT="$(printf '%s' "$COMMITS_JSON" | jq '[.[] | select(.author.login != "dependabot[bot]")] | length')"
+          if [ "$NON_BOT" -ne 0 ]; then
+            echo "PR #$PR_NUMBER contains non-Dependabot commits; leaving manual"
+            exit 0
+          fi
+          MESSAGES="$(printf '%s' "$COMMITS_JSON" | jq -r '.[].commit.message')"
+          if printf '%s\n' "$MESSAGES" | grep -q 'update-type: version-update:semver-major'; then
+            echo "PR #$PR_NUMBER includes a major update; leaving manual"
+            exit 0
+          fi
+          if ! printf '%s\n' "$MESSAGES" | grep -Eq 'update-type: version-update:semver-(patch|minor)'; then
+            echo "PR #$PR_NUMBER has no semver patch/minor metadata; leaving manual"
+            exit 0
+          fi
+          # Wait until all check runs on the PR commit have completed cleanly.
+          CHECKS_JSON="$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs")"
+          PENDING="$(printf '%s' "$CHECKS_JSON" | jq '[.check_runs[] | select(.status != "completed")] | length')"
+          FAILED="$(printf '%s' "$CHECKS_JSON" | jq '[.check_runs[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")] | length')"
+          if [ "$PENDING" -ne 0 ] || [ "$FAILED" -ne 0 ]; then
+            echo "PR #$PR_NUMBER checks not all green yet (pending=$PENDING, failed=$FAILED); waiting"
+            exit 0
+          fi
+          gh pr merge --auto --squash "$PR_URL" || gh pr merge --squash "$PR_URL"

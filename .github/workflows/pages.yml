@@ -90,7 +90,7 @@ jobs:
       - name: Prepare same-origin flash library
         run: |
           set -eu
-          archive="$(npm pack esptool-js@0.7.0 --ignore-scripts --pack-destination "$RUNNER_TEMP" --silent)"
+          archive="$(npm pack esptool-js@0.7.1 --ignore-scripts --pack-destination "$RUNNER_TEMP" --silent)"
           tar -xOf "$RUNNER_TEMP/$archive" package/bundle.js > docs/flash/esptool.bundle.js
           tar -xOf "$RUNNER_TEMP/$archive" package/LICENSE > docs/flash/esptool.LICENSE
           test -s docs/flash/esptool.bundle.js
