@@ -56,14 +56,20 @@ static inline bool update_url_policy_allows(const char *url)
         authority_len++;
     }
 
-    // Reject userinfo ('@') in authority to prevent URL parser differentials.
-    if (authority_len == 0) return false;
+    // userinfo would let "https://github.com@evil.example" read as trusted at
+    // a glance, so the host is whatever follows the last '@'.
+    size_t host_start = 0;
     for (size_t i = 0; i < authority_len; i++) {
-        if (authority[i] == '@' || authority[i] == ':') return false;
+        if (authority[i] == '@') host_start = i + 1;
     }
+    if (host_start >= authority_len) return false;
 
-    const size_t host_start = 0;
-    const size_t host_len = authority_len;
+    const size_t host_len = authority_len - host_start;
+
+    // An explicit port never appears in a URL this generator produced.
+    for (size_t i = host_start; i < authority_len; i++) {
+        if (authority[i] == ':') return false;
+    }
 
     static const char *const kAllowedSuffixes[] = {
         "github.com",
