@@ -718,7 +718,9 @@ static void ota_finalize_task(void *pv)
         vTaskDelay(pdMS_TO_TICKS(1000));
         refresh_restart_sync_from_settings();
         full_system_restart_with_reserved_operation();
+        ota_operation_finish();
         free(ctx);
+        vTaskDelete(NULL);
         return;
     }
 
@@ -731,5 +733,7 @@ static void ota_finalize_task(void *pv)
     vTaskDelay(pdMS_TO_TICKS(3000));
     refresh_restart_sync_from_settings();
     full_system_restart_with_reserved_operation();
+    ota_operation_finish();
     free(ctx);
+    vTaskDelete(NULL);
 }

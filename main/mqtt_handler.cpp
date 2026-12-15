@@ -475,7 +475,8 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
     case MQTT_EVENT_ERROR:
         mqtt_release_tls_gate_if_held();
         ESP_LOGI(TAG, "MQTT_EVENT_ERROR");
-        if (event->error_handle->error_type == MQTT_ERROR_TYPE_TCP_TRANSPORT) {
+        if (event && event->error_handle &&
+            event->error_handle->error_type == MQTT_ERROR_TYPE_TCP_TRANSPORT) {
             log_error_if_nonzero("reported from esp-tls", event->error_handle->esp_tls_last_esp_err);
             log_error_if_nonzero("reported from tls stack", event->error_handle->esp_tls_stack_err);
             log_error_if_nonzero("captured as transport's socket errno",  event->error_handle->esp_transport_sock_errno);
@@ -830,13 +831,26 @@ void mqtt_handler_publish_status(void)
         int ipv6_count = eth->getIPv6AddressStrings(ipv6_addrs, 4);
         if (ipv6_count > 0) {
             char ipv6_buf[200];
+            ipv6_buf[0] = '\0';
             size_t off = 0;
-            for (int i = 0; i < ipv6_count; i++) {
-                if (i > 0 && off < sizeof(ipv6_buf) - 1) {
+            for (int i = 0; i < ipv6_count && off < sizeof(ipv6_buf) - 1; i++) {
+                if (i > 0) {
                     ipv6_buf[off++] = ',';
+                    if (off >= sizeof(ipv6_buf) - 1) {
+                        ipv6_buf[sizeof(ipv6_buf) - 1] = '\0';
+                        break;
+                    }
                 }
-                off += snprintf(ipv6_buf + off, sizeof(ipv6_buf) - off,
-                                "%s", ipv6_addrs[i]);
+                int written = snprintf(ipv6_buf + off, sizeof(ipv6_buf) - off,
+                                       "%s", ipv6_addrs[i]);
+                if (written < 0) {
+                    break;
+                }
+                if ((size_t)written >= sizeof(ipv6_buf) - off) {
+                    off = sizeof(ipv6_buf) - 1;
+                    break;
+                }
+                off += (size_t)written;
             }
             PUBLISH_STR("status/ipv6_addresses", ipv6_buf);
         } else {

@@ -19,6 +19,7 @@
 #include "freertos/task.h"
 #include "mbedtls/md.h"
 #include "nvs.h"
+#include "esp_timer.h"
 
 #include "monitoring.h"
 #include "crash_blackbox.h"
@@ -664,6 +665,12 @@ esp_err_t wrapped_firmware_update_handler(httpd_req_t *req)
     auto *route = static_cast<WrappedRoute *>(req->user_ctx);
     if (!route || !route->original_handler) return ESP_FAIL;
 
+    if (validate_auth(req) != ESP_OK)
+    {
+        add_security_headers(req);
+        return httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, nullptr);
+    }
+
     if (webui_storage_get_status().updateActive)
     {
         add_security_headers(req);
@@ -867,9 +874,17 @@ esp_err_t post_webui_update_handler(httpd_req_t *req)
 
     size_t received = 0;
     int timeout_retries = 5;
+    static constexpr int64_t MAX_UPLOAD_TOTAL_US = 300LL * 1000000LL; // 5 minutes
+    const int64_t upload_start_us = esp_timer_get_time();
 
     while (received < static_cast<size_t>(req->content_len))
     {
+        if (esp_timer_get_time() - upload_start_us > MAX_UPLOAD_TOTAL_US)
+        {
+            ESP_LOGE(TAG, "WWW upload exceeded total deadline");
+            result = ESP_ERR_TIMEOUT;
+            break;
+        }
         const size_t remaining =
             static_cast<size_t>(req->content_len) - received;
         const size_t wanted = remaining < UPDATE_BUFFER_SIZE

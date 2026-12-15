@@ -216,10 +216,25 @@ bool parseRMCTime(unsigned char *buffer, uint16_t len, timeval *tv)
     if (fieldIndex < 10 || !statusValid)
         return false;
 
-    tv->tv_sec = mktime(&time);
-    if (tv->tv_sec == (time_t)-1)
+    // NMEA RMC timestamps are always UTC. Convert directly to Unix epoch
+    // without mktime() so the configured local TZ does not shift the clock.
+    int64_t year = (int64_t)time.tm_year + 1900;
+    int64_t month = (int64_t)time.tm_mon + 1;
+    int64_t day = (int64_t)time.tm_mday;
+    year -= (month <= 2) ? 1 : 0;
+    int64_t era = (year >= 0 ? year : year - 399) / 400;
+    int64_t yoe = year - era * 400;
+    int64_t doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1;
+    int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    int64_t days = era * 146097 + doe - 719468;
+    int64_t epoch = days * 86400LL +
+                    (int64_t)time.tm_hour * 3600LL +
+                    (int64_t)time.tm_min * 60LL +
+                    (int64_t)time.tm_sec;
+    if (epoch < 0)
         return false;
 
+    tv->tv_sec = (time_t)epoch;
     return true;
 }
 

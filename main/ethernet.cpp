@@ -106,7 +106,7 @@ void Ethernet::dnsCacheAdd(const char* hostname, const ip4_addr_t* ip_addr, uint
 
     // Suche nach freiem Slot oder abgelaufenem Eintrag
     int oldest_idx = -1;
-    uint32_t oldest_time = UINT32_MAX;
+    uint64_t oldest_time = UINT64_MAX;
 
     _current_time = (uint64_t)xTaskGetTickCount() * 1000 / configTICK_RATE_HZ;
 
@@ -281,6 +281,8 @@ void Ethernet::start()
 
 void Ethernet::stop()
 {
+    if (_eth_handle == NULL)
+        return;
     ESP_ERROR_CHECK_WITHOUT_ABORT(esp_eth_stop(_eth_handle));
 }
 
@@ -321,10 +323,12 @@ int Ethernet::getIPv6AddressStrings(char out[][48], int max_count)
     static const int MAX_IPV6 = 4;
     esp_ip6_addr_t ip6[MAX_IPV6];
     memset(ip6, 0, sizeof(ip6));
-    if (esp_netif_get_all_ip6(_eth_netif, ip6) != ESP_OK)
+    int num_ip6 = esp_netif_get_all_ip6(_eth_netif, ip6);
+    if (num_ip6 <= 0)
         return 0;
 
-    for (int i = 0; i < MAX_IPV6 && count < max_count; i++)
+    int limit = (num_ip6 < MAX_IPV6) ? num_ip6 : MAX_IPV6;
+    for (int i = 0; i < limit && count < max_count; i++)
     {
         // Skip unassigned (all-zero) slots
         if (ip6[i].addr[0] == 0 && ip6[i].addr[1] == 0 &&

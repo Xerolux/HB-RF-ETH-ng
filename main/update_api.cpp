@@ -425,7 +425,7 @@ static esp_err_t post_update_config_handler_func(httpd_req_t *req)
             return send_json_error(req, "400 Bad Request", "body_too_large");
         }
         char buffer[257];
-        const int length = recv_full_body(req, buffer, sizeof(buffer) - 1);
+        const int length = recv_full_body(req, buffer, sizeof(buffer));
         if (length < 0) {
             return send_json_error(req, "400 Bad Request", "invalid_body");
         }

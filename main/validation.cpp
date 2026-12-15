@@ -369,6 +369,11 @@ bool validateServerAddress(const char *server, size_t maxLength)
                     return false;
                 }
                 port = port * 10 + (server[i] - '0');
+                if (port > 65535)
+                {
+                    ESP_LOGW(TAG, "Invalid server address: port number out of range");
+                    return false;
+                }
             }
 
             if (!validatePort(port))
@@ -424,6 +429,11 @@ bool validateServerAddress(const char *server, size_t maxLength)
                 return false;
             }
             port = port * 10 + (server[i] - '0');
+            if (port > 65535)
+            {
+                ESP_LOGW(TAG, "Invalid server address: port number out of range");
+                return false;
+            }
         }
 
         if (!validatePort(port))

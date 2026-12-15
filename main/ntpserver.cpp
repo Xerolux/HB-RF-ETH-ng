@@ -130,6 +130,15 @@ void NtpServer::start()
         _udp_recv(_pcb, NULL, NULL);
         _udp_remove(_pcb);
         _pcb = NULL;
+        udp_event_t *event = NULL;
+        while (xQueueReceive(_udp_queue, &event, 0) == pdTRUE) {
+            if (event) {
+                if (event->pb) {
+                    pbuf_free(event->pb);
+                }
+                free(event);
+            }
+        }
         vQueueDelete(_udp_queue);
         _udp_queue = NULL;
     }

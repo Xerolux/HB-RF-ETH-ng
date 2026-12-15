@@ -112,7 +112,7 @@ static rate_limit_entry_t* find_or_create_entry(const client_ip_t *client_ip)
 {
     int64_t current_time = esp_timer_get_time() / 1000000; // Convert to seconds
     rate_limit_entry_t *oldest_entry = NULL;
-    int64_t oldest_time = current_time;
+    int64_t oldest_time = INT64_MAX;
 
     // First, try to find existing entry
     for (int i = 0; i < MAX_TRACKED_IPS; i++)
@@ -188,10 +188,15 @@ bool rate_limiter_is_whitelisted(httpd_req_t *req, const ip4_addr_t *whitelist_i
         return false;
     }
 
-    // Only support IPv4 whitelist for now as CCU connection is usually IPv4
+    // Support IPv4 whitelist on both IPv4 sockets and dual-stack IPv6 sockets (::ffff:a.b.c.d)
     if (client_ip.family == AF_INET) {
         if (client_ip.addr.ip4.s_addr == whitelist_ip->addr) {
-            ESP_LOGD(TAG, "IP whitelisted: %s", ip4addr_ntoa(whitelist_ip));
+            return true;
+        }
+    } else if (client_ip.family == AF_INET6 && IN6_IS_ADDR_V4MAPPED(&client_ip.addr.ip6)) {
+        uint32_t mapped_v4 = 0;
+        memcpy(&mapped_v4, &client_ip.addr.ip6.s6_addr[12], sizeof(mapped_v4));
+        if (mapped_v4 == whitelist_ip->addr) {
             return true;
         }
     }
@@ -217,7 +222,7 @@ bool rate_limiter_check_login(httpd_req_t *req)
     if (entry == NULL)
     {
         ESP_LOGE(TAG, "Could not create rate limit entry");
-        return true; // Allow request on error
+        return false; // Fail closed on error
     }
 
     int64_t current_time = esp_timer_get_time() / 1000000; // Convert to seconds

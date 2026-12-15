@@ -210,7 +210,14 @@ void Rtc::SetTime(struct timeval now)
         return;
     }
 
-    now.tv_sec -= 10957 * 86400; // epoch diff 1970 vs. 2000
+    static constexpr int64_t EPOCH_2000 = 10957LL * 86400LL; // 2000-01-01T00:00:00Z
+    static constexpr int64_t EPOCH_2100 = 47482LL * 86400LL; // 2100-01-01T00:00:00Z
+    if (now.tv_sec < EPOCH_2000 || now.tv_sec >= EPOCH_2100) {
+        ESP_LOGW(TAG, "Ignoring out-of-range RTC timestamp: %lld", (long long)now.tv_sec);
+        return;
+    }
+
+    now.tv_sec -= EPOCH_2000; // epoch diff 1970 vs. 2000
 
     uint8_t seconds = now.tv_sec % 60;
     now.tv_sec /= 60;

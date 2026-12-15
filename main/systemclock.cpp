@@ -36,7 +36,7 @@ void updateRtcTask(void *parameter)
 
     for (;;)
     {
-        if (ulTaskNotifyTake(pdTRUE, portMAX_DELAY) != 1)
+        if (ulTaskNotifyTake(pdTRUE, portMAX_DELAY) == 0)
             continue;
 
         struct timeval tv;
@@ -65,9 +65,12 @@ void SystemClock::start(void)
         portEXIT_CRITICAL(&_syncTimeMux);
 
         time_t nowtime = tv.tv_sec;
-        struct tm *now = localtime(&nowtime);
-
-        ESP_LOGI(TAG, "Updated time from RTC to %02d-%02d-%02d %02d:%02d:%02d %s", now->tm_year + 1900, now->tm_mon + 1, now->tm_mday, now->tm_hour, now->tm_min, now->tm_sec, get_tzname(now->tm_isdst));
+        struct tm now;
+        if (localtime_r(&nowtime, &now) != NULL) {
+            ESP_LOGI(TAG, "Updated time from RTC to %02d-%02d-%02d %02d:%02d:%02d %s",
+                     now.tm_year + 1900, now.tm_mon + 1, now.tm_mday,
+                     now.tm_hour, now.tm_min, now.tm_sec, get_tzname(now.tm_isdst));
+        }
 
         if (xTaskCreate(updateRtcTask, "SystemClock_RtcUpdateTask",
                         4096, _rtc, 10, &_tHandle) != pdPASS) {

@@ -857,7 +857,7 @@ static bool edit_notify_enabled(monitoring_config_t *c, const char *value)
 static bool edit_notify_cooldown_seconds(monitoring_config_t *c, const char *value)
 {
     long v;
-    if (!str_to_long(value, &v) || v < 0 || v > 86400) {
+    if (!str_to_long(value, &v) || v < 0 || v > 65535) {
         return false;
     }
     c->notify.cooldown_seconds = (uint16_t)v;
@@ -1635,7 +1635,7 @@ void mqtt_commands_publish_discovery(const mqtt_config_t *cfg, const char *seria
     publish_number(cfg, serial, device, "prometheus_port", "Prometheus Port", 1,
                    65535, NULL, "mdi:lan");
     publish_number(cfg, serial, device, "notify_cooldown_seconds",
-                   "Notification Cooldown", 0, 86400, "s", "mdi:timer-outline");
+                   "Notification Cooldown", 0, 65535, "s", "mdi:timer-outline");
     publish_number(cfg, serial, device, "update_interval_hours", "Update Check Interval",
                    UPDATE_INTERVAL_MIN_HOURS, UPDATE_INTERVAL_MAX_HOURS, "h",
                    "mdi:update");

@@ -159,7 +159,8 @@ static bool parse_idf_line(const char *line, size_t len,
     while (i + 1 < len && !(line[i] == ':' && line[i + 1] == ' ')) i++;
     if (i + 1 >= len) return false;
     size_t tag_len = i - tag_start;
-    if (tag_len == 0 || tag_len >= tag_cap) tag_len = tag_cap - 1;
+    if (tag_len == 0) return false;
+    if (tag_len >= tag_cap) tag_len = tag_cap - 1;
     memcpy(tag_out, line + tag_start, tag_len);
     tag_out[tag_len] = '\0';
 

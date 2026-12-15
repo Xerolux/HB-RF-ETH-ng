@@ -13,6 +13,7 @@
 #include "security_headers.h"
 
 extern esp_err_t validate_auth(httpd_req_t *req);
+extern int recv_full_body(httpd_req_t *req, char *buf, size_t buf_size);
 
 namespace
 {
@@ -218,17 +219,11 @@ esp_err_t post_theme(httpd_req_t *req)
     }
 
     char body[256] = {};
-    size_t received = 0;
-    while (received < static_cast<size_t>(req->content_len))
+    const int received = recv_full_body(req, body, sizeof(body));
+    if (received <= 0)
     {
-        const int count = httpd_req_recv(req, body + received,
-                                         req->content_len - received);
-        if (count <= 0)
-        {
-            return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
-                                       "Could not read theme payload");
-        }
-        received += static_cast<size_t>(count);
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
+                                   "Could not read theme payload");
     }
     body[received] = '\0';
 

@@ -32,6 +32,7 @@
 #include "esp_timer.h"
 #include "esp_http_client.h"
 #include "esp_crt_bundle.h"
+#include "cJSON.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"
@@ -280,6 +281,7 @@ static const EventMeta &meta_for(Event e)
     static const EventMeta m_ccu_disc = {"ccu_disconnected",
                                          "CCU disconnected from the radio interface"};
     static const EventMeta m_low_heap = {"low_heap", "Free heap dropped below the safe threshold"};
+    static const EventMeta m_crash_tx = {"crash_transcript", "Crash transcript recorded from previous boot"};
     static const EventMeta m_test         = { "test",               "Test notification from HB-RF-ETH-ng" };
     static const EventMeta m_unknown      = { "unknown",            "Unknown event" };
 
@@ -298,6 +300,8 @@ static const EventMeta &meta_for(Event e)
             return m_ccu_disc;
         case EVENT_LOW_HEAP:
             return m_low_heap;
+        case EVENT_CRASH_TRANSCRIPT:
+            return m_crash_tx;
         case EVENT_TEST:               return m_test;
         default:                       return m_unknown;
     }
@@ -354,20 +358,20 @@ static bool send_webhook(const EventEntry &e, const EventMeta &m,
         return false;
     }
 
-    // Heap-allocate body so we can host it through the http client lifecycle.
-    char *body = (char *)malloc(512);
-    if (!body) return false;
-
     const char *host = "hb-rf-eth-ng";
     Settings *s = monitoring_get_settings();
     if (s && s->getHostname() && s->getHostname()[0]) host = s->getHostname();
 
-    int n = snprintf(body, 512,
-        "{\"event\":\"%s\",\"device\":\"%s\",\"detail\":\"%s\",\"ts\":%lld}",
-        m.key, host,
-        e.detail[0] ? e.detail : "",
-        (long long)(e.timestamp / 1000000LL));
-    if (n <= 0 || n >= 512) { free(body); return false; }
+    cJSON *root = cJSON_CreateObject();
+    if (!root) return false;
+    cJSON_AddStringToObject(root, "event", m.key);
+    cJSON_AddStringToObject(root, "device", host);
+    cJSON_AddStringToObject(root, "detail", e.detail[0] ? e.detail : "");
+    cJSON_AddNumberToObject(root, "ts", static_cast<double>(e.timestamp / 1000000LL));
+    char *body = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!body) return false;
+    const size_t n = strlen(body);
 
     const int64_t deadline_us = esp_timer_get_time() +
         static_cast<int64_t>(EVENT_HTTP_TOTAL_TIMEOUT_MS) * 1000;
@@ -436,13 +440,18 @@ static bool send_telegram(const EventEntry &e, const EventMeta &m,
                            config.telegram_token);
     if (url_len <= 0 || url_len >= static_cast<int>(sizeof(url))) return false;
 
-    char *body = (char *)malloc(640);
+    char text_buf[384];
+    snprintf(text_buf, sizeof(text_buf), "[%s] %s: %s",
+             host, m.default_msg, e.detail[0] ? e.detail : "");
+    cJSON *root = cJSON_CreateObject();
+    if (!root) return false;
+    cJSON_AddStringToObject(root, "chat_id", config.telegram_chatid);
+    cJSON_AddStringToObject(root, "text", text_buf);
+    cJSON_AddBoolToObject(root, "disable_web_page_preview", true);
+    char *body = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
     if (!body) return false;
-    int n = snprintf(body, 640,
-        "{\"chat_id\":\"%s\",\"text\":\"[%s] %s: %s\",\"disable_web_page_preview\":true}",
-        config.telegram_chatid, host, m.default_msg,
-        e.detail[0] ? e.detail : "");
-    if (n <= 0 || n >= 640) { free(body); return false; }
+    const size_t n = strlen(body);
 
     const int64_t deadline_us = esp_timer_get_time() +
         static_cast<int64_t>(EVENT_HTTP_TOTAL_TIMEOUT_MS) * 1000;

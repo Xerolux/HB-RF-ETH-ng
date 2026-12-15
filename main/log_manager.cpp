@@ -546,12 +546,15 @@ bool LogManager::saveCrashTailNvs(const char *tag)
 }
 
 std::string LogManager::loadCrashTailNvs() {
+    NvsStorageLock nvs_lock;
     nvs_handle_t h;
     if (nvs_open(CRASH_TAIL_NVS_NS, NVS_READONLY, &h) != ESP_OK) return "";
 
     std::string out;
     size_t len = 0;
-    if (nvs_get_blob(h, CRASH_TAIL_NVS_KEY, NULL, &len) == ESP_OK && len > 0) {
+    static constexpr size_t MAX_CRASH_TAIL_BYTES = 4096;
+    if (nvs_get_blob(h, CRASH_TAIL_NVS_KEY, NULL, &len) == ESP_OK &&
+        len > 0 && len <= MAX_CRASH_TAIL_BYTES) {
         out.resize(len);
         if (nvs_get_blob(h, CRASH_TAIL_NVS_KEY, &out[0], &len) != ESP_OK) {
             out.clear();

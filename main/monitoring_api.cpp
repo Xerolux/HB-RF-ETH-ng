@@ -630,14 +630,30 @@ esp_err_t post_monitoring_handler_func(httpd_req_t *req)
             config.syslog.port = sport->valueint;
         }
         cJSON *sxp = cJSON_GetObjectItem(syslog, "transport");
-        if (sxp && cJSON_IsNumber(sxp)) config.syslog.transport = (uint8_t)sxp->valueint;
+        if (sxp && cJSON_IsNumber(sxp)) {
+            if (sxp->valueint < 0 || sxp->valueint > 2) {
+                cJSON_Delete(root);
+                return send_json_error(req, "Invalid syslog transport");
+            }
+            config.syslog.transport = (uint8_t)sxp->valueint;
+        }
         cJSON *ssev = cJSON_GetObjectItem(syslog, "minSeverity");
-        if (ssev && cJSON_IsNumber(ssev)) config.syslog.min_severity = (uint8_t)ssev->valueint;
+        if (ssev && cJSON_IsNumber(ssev)) {
+            if (ssev->valueint < 0 || ssev->valueint > 7) {
+                cJSON_Delete(root);
+                return send_json_error(req, "Invalid syslog minSeverity");
+            }
+            config.syslog.min_severity = (uint8_t)ssev->valueint;
+        }
         cJSON *shost = cJSON_GetObjectItem(syslog, "hostname");
         if (shost && cJSON_IsString(shost)) {
             if (!validateStringLength(shost->valuestring, sizeof(config.syslog.hostname) - 1)) {
                 cJSON_Delete(root);
                 return send_json_error(req, "Syslog hostname override too long");
+            }
+            if (!validateNoControlChars(shost->valuestring) || strchr(shost->valuestring, ' ') != NULL) {
+                cJSON_Delete(root);
+                return send_json_error(req, "Syslog hostname contains invalid characters");
             }
             copy_string_field(config.syslog.hostname, sizeof(config.syslog.hostname), shost->valuestring);
         }
@@ -650,7 +666,13 @@ esp_err_t post_monitoring_handler_func(httpd_req_t *req)
         cJSON *nen = cJSON_GetObjectItem(notify, "enabled");
         if (nen && cJSON_IsBool(nen)) config.notify.enabled = cJSON_IsTrue(nen);
         cJSON *nch = cJSON_GetObjectItem(notify, "channels");
-        if (nch && cJSON_IsNumber(nch)) config.notify.channels = (uint8_t)nch->valueint;
+        if (nch && cJSON_IsNumber(nch)) {
+            if (nch->valueint < 0 || nch->valueint > 0x07) {
+                cJSON_Delete(root);
+                return send_json_error(req, "Invalid notify channels");
+            }
+            config.notify.channels = (uint8_t)nch->valueint;
+        }
 
         cJSON *nurl = cJSON_GetObjectItem(notify, "webhookUrl");
         if (nurl && cJSON_IsString(nurl)) {
@@ -717,7 +739,13 @@ esp_err_t post_monitoring_handler_func(httpd_req_t *req)
             config.notify.smtp_port = nsp->valueint;
         }
         cJSON *nstls = cJSON_GetObjectItem(notify, "smtpTls");
-        if (nstls && cJSON_IsNumber(nstls)) config.notify.smtp_tls = (uint8_t)nstls->valueint;
+        if (nstls && cJSON_IsNumber(nstls)) {
+            if (nstls->valueint < 0 || nstls->valueint > 2) {
+                cJSON_Delete(root);
+                return send_json_error(req, "Invalid SMTP TLS mode");
+            }
+            config.notify.smtp_tls = (uint8_t)nstls->valueint;
+        }
         cJSON *nsu = cJSON_GetObjectItem(notify, "smtpUser");
         if (nsu && cJSON_IsString(nsu)) {
             if (!validateStringLength(nsu->valuestring, sizeof(config.notify.smtp_user) - 1)) {
@@ -767,7 +795,13 @@ esp_err_t post_monitoring_handler_func(httpd_req_t *req)
             copy_string_field(config.notify.smtp_to, sizeof(config.notify.smtp_to), nsto->valuestring);
         }
         cJSON *ncd = cJSON_GetObjectItem(notify, "cooldownSeconds");
-        if (ncd && cJSON_IsNumber(ncd)) config.notify.cooldown_seconds = ncd->valueint;
+        if (ncd && cJSON_IsNumber(ncd)) {
+            if (ncd->valueint < 0 || ncd->valueint > 65535) {
+                cJSON_Delete(root);
+                return send_json_error(req, "Invalid cooldownSeconds (must be 0-65535)");
+            }
+            config.notify.cooldown_seconds = (uint16_t)ncd->valueint;
+        }
         cJSON *nev = cJSON_GetObjectItem(notify, "eventMask");
         if (nev && cJSON_IsNumber(nev)) {
             // Reject out-of-range values outright rather than silently
