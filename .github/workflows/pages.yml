@@ -26,7 +26,7 @@ jobs:
       PAGES_ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.retry.outputs.page_url || steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -118,8 +118,32 @@ jobs:
           echo "::error::The uploaded Pages artifact is still missing from the Actions API"
           exit 1
 
+      # deploy-pages intermittently fails right after a successful upload:
+      # "No artifacts named github-pages-N were found" or "Deployment failed,
+      # try again later". A second attempt a few seconds later succeeded on the
+      # first try every time the job was re-run by hand. Retry once instead of
+      # leaving the previous deployment online until someone notices.
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true
         uses: actions/deploy-pages@v5
         with:
           artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
+
+      - name: Wait before retrying the deployment
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 15
+
+      - name: Deploy to GitHub Pages (retry)
+        id: retry
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
+
+      - name: Fail when the deployment did not succeed on the second attempt
+        if: steps.deployment.outcome == 'failure' && steps.retry.outcome != 'success'
+        run: |
+          echo "::error::GitHub Pages deployment failed on both attempts. Re-run this job."
+          exit 1
