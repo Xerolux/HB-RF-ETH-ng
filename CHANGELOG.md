@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.6] - 2026-12-20
+
+### Upgrade notes
+
+- Back up the gateway configuration before updating. Installing the firmware restarts the gateway and briefly interrupts the CCU connection. This release ships with WebUI 1.2.2.
+- `POST /api/monitoring` rejects numeric settings outside their valid range with HTTP `400 Bad Request` instead of storing a wrapped value. The notification cooldown is limited to 65535 seconds over the API and MQTT.
+
+### Changes
+
+- Security hardening: `POST /ota_update` checks the session before reporting an active update, login rate limiting fails closed, the CCU allowlist covers dual-stack connections, WebUI uploads have a five-minute total deadline, webhook and Telegram payloads are escaped JSON, port parsing cannot overflow and Syslog lines without a tag are ignored.
+- `POST /api/monitoring` validates the range of numeric settings and the Syslog hostname override.
+- IPv6 addresses are reported in the status API and over MQTT.
+- DNS cache eviction keeps working after 49.7 days of uptime.
+- GPS time is interpreted as UTC, RTC writes are range-checked and the RTC update task honours every notification.
+- Crash transcript notifications use the `crash_transcript` event key.
+- Robustness fixes for `Ethernet::stop()`, the MQTT error handler, NTP server shutdown, the crash tail read, the OTA finalize task and request body reads.
+- Details: `docs/release-notes/firmware-2.4.6.md`
+
 ## [2.4.5] - 2026-12-13
 
 ### Changes
