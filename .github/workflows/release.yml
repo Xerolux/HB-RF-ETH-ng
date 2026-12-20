@@ -91,6 +91,20 @@ jobs:
           fi
           echo "Release version validated: $SOURCE_VERSION"
 
+      # The release body is the curated notes file verbatim. Checking it here
+      # keeps a forgotten notes file from costing a full WebUI and ESP-IDF
+      # build; the later "Generate release notes" step keeps its own guard.
+      - name: Check curated release notes exist
+        env:
+          RELEASE_VERSION: ${{ steps.firmware.outputs.VERSION }}
+        run: |
+          notes="docs/release-notes/firmware-${RELEASE_VERSION}.md"
+          if [ ! -s "$notes" ]; then
+            echo "::error::Missing release notes: $notes. Add the file to the dispatched ref, see docs/release-notes/README.md."
+            exit 1
+          fi
+          echo "Release notes found: $notes"
+
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
