@@ -397,7 +397,9 @@ metadata to `main`, creates the tag, and publishes the release.
 
 A pushed `v*` tag is also supported, but it is immutable input: the tagged
 commit's `version.txt` must already match the tag exactly. The workflow fails
-before building assets when they differ.
+before building assets when they differ, and at the same point when
+`docs/release-notes/firmware-<version>.md` is missing. Add the curated notes to
+`main` before the dispatch.
 
 The workflow runs:
 

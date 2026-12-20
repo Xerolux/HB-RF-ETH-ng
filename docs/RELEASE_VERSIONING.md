@@ -22,6 +22,10 @@ pushing an existing `v*` tag never rewrites source metadata: the tagged commit's
 `version.txt` must already match the tag exactly, or the workflow stops before
 building any assets.
 
+The workflow stops at the same point when `docs/release-notes/firmware-<version>.md`
+is missing on the dispatched ref. Add the curated notes to `main` before the
+dispatch; the release body is this file verbatim (see `docs/release-notes/README.md`).
+
 The release contains:
 
 - firmware image
