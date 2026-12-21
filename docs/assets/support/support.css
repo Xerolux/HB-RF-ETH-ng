@@ -1,0 +1,83 @@
+.sponsor-panel {
+  box-sizing: border-box;
+  width: min(100%, 1100px);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 26px;
+  margin-block: 36px 64px;
+  scroll-margin-top: calc(0px + 20px);
+  padding: clamp(20px, 3vw, 38px);
+  border: 1px solid rgba(128,128,128,.35);
+  border-radius: 22px;
+  background: rgba(128,128,128,.06);
+  box-shadow: 0 6px 20px rgba(0,0,0,.09);
+}
+
+.sponsor-panel h2 {
+  margin: 0;
+  color: inherit;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  letter-spacing: -0.035em;
+}
+
+.sponsor-panel p { margin: 6px 0 0; color: inherit; }
+
+.support-platforms {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sponsor-panel a {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  color: #14191f;
+  background: var(--brand-bg);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.25;
+  text-decoration: none;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.sponsor-panel img { object-fit: contain; flex: none; }
+.support-github { --brand-bg: #eaeef2; }
+.sponsor-panel .support-patreon { --brand-bg: #000; color: white; }
+.support-ko-fi { --brand-bg: #ff5e5b; }
+.support-coffee { --brand-bg: #ffdd00; }
+.sponsor-panel .support-paypal { --brand-bg: #cceaff; color: #002991; }
+
+.sponsor-panel .support-star {
+  --brand-bg: linear-gradient(135deg, #ffe597, #f8bc30);
+  border: 1px solid #dda222;
+  padding-inline: 20px;
+  color: #422900;
+}
+
+.support-star svg { fill: #ffb700; stroke: #754600; stroke-width: 1.5; }
+.sponsor-panel a:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .sponsor-panel a:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,0,0,.09); }
+}
+
+@media (max-width: 1100px) {
+  .sponsor-panel { grid-template-columns: 1fr; gap: 16px; text-align: center; }
+  .support-platforms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .support-paypal { grid-column: 1 / -1; }
+}
+
+@media (max-width: 520px) {
+  .support-platforms { grid-template-columns: 1fr; }
+  .sponsor-panel a { min-height: 50px; }
+}

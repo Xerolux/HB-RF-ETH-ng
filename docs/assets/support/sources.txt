@@ -1,0 +1,9 @@
+# Support links
+
+These unmodified marks identify their respective platforms and remain the property of their owners. Sources for `docs/assets/support/` follow.
+
+- [github.png](https://github.githubassets.com/favicons/favicon.png)
+- [patreon.png](https://c5.patreon.com/external/favicon/rebrand/favicon-32.png)
+- [ko-fi.png](https://storage.ko-fi.com/cdn/logomarkLogo.png)
+- [coffee.svg](https://cdn.buymeacoffee.com/buttons/bmc-new-btn-logo.svg)
+- [paypal.svg](https://www.paypalobjects.com/paypal-ui/logos/svg/paypal-mark-color.svg)
