@@ -1,7 +1,25 @@
 {
   "schema": 1,
-  "updatedAt": "2026-12-06T13:30:51Z",
+  "updatedAt": "2026-12-23T20:22:08Z",
   "releases": [
+    {
+      "version": "1.2.3",
+      "design": "newdesign",
+      "apiVersion": 1,
+      "minFirmwareVersion": "2.3.1",
+      "downloadUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/download/webui-v1.2.3/webui_1.2.3.bin",
+      "sha256": "4751f599de1f37ca1ea894ddad6fb9c2c437c5505f1608d8d9b6f68b19fdb8cd",
+      "size": 327680,
+      "partition": "spiffs",
+      "format": 1,
+      "releaseUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/tag/webui-v1.2.3",
+      "publishedAt": "2026-12-23T20:22:08Z",
+      "tagName": "webui-v1.2.3",
+      "name": "HB-RF-ETH-ng WebUI v1.2.3",
+      "prerelease": false,
+      "channel": "stable",
+      "assetName": "webui_1.2.3.bin"
+    },
     {
       "version": "1.2.2",
       "design": "newdesign",
