@@ -2539,6 +2539,107 @@ test('the header restart names the link-down pause for a legacy flashPause=false
   expect(counter).toBeGreaterThan(34)
 })
 
+// The overlay used to reload the page the moment its 65 s countdown ended.
+// The firmware first stops the monitoring workers, then holds the link down
+// for 35 s and boots, and some switches keep a port in listening/learning
+// after the link flap — so the device can answer later than the countdown
+// covers (issue #538). The browser then showed its "unreachable" page, which
+// reads as "no reboot" although the device simply was not back yet. The
+// overlay now asks the device and reloads once it answers.
+//
+// The clock is only jumped over the countdown itself. From the waiting phase
+// on, time flows normally: runFor() would also fire the probe's own 4 s
+// request timeout while a real request is still in flight.
+async function startHeaderRestart(page, health) {
+  await page.route('**/api/restart', route => route.fulfill({ body: '{"success":true}' }))
+  await page.route('**/api/health**', health)
+  await page.clock.install()
+  await page.goto(`${BASE_URL}/about`)
+  await page.locator('.restart-row').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Restart', exact: true }).click()
+  await expect(page.locator('.restart-countdown-overlay')).toBeVisible()
+  await page.evaluate(() => { window.__beforeRestart = true })
+}
+
+const health = (uptimeSeconds) => ({
+  contentType: 'application/json',
+  body: JSON.stringify({ hostname: 'hb-rf-eth', version: '2.4.7', uptimeSeconds })
+})
+const offline = route => route.abort('connectionrefused')
+const stillOnOldPage = page => page.evaluate(() => window.__beforeRestart === true)
+
+test('the restart overlay waits for a device that comes back late instead of reloading blindly', async ({ page }) => {
+  let online = false
+  let probes = 0
+  await startHeaderRestart(page, route => {
+    probes++
+    return online ? route.fulfill(health(12)) : offline(route)
+  })
+
+  await page.clock.runFor('01:05')
+  const overlay = page.locator('.restart-countdown-overlay')
+  await expect(overlay).toContainText('Waiting for the device')
+  await expect(overlay.locator('.countdown-value')).toHaveCount(0)
+
+  // The device is asked every two seconds. Four unanswered probes later the
+  // user still has the page they were on.
+  await expect.poll(() => probes, { timeout: 15000 }).toBeGreaterThanOrEqual(4)
+  expect(await stillOnOldPage(page)).toBe(true)
+
+  online = true
+  const reloaded = page.waitForEvent('load')
+  await reloaded
+  expect(await page.evaluate(() => window.__beforeRestart)).toBeUndefined()
+})
+
+test('the restart overlay does not mistake a device that has not restarted yet for the rebooted one', async ({ page }) => {
+  // "finishing": the firmware is still stopping its workers, the old session
+  // answers with a large uptime. A reload here would load the page right
+  // into the link-down window that follows.
+  let stage = 'finishing'
+  let probes = 0
+  let failures = 0
+  await startHeaderRestart(page, route => {
+    probes++
+    if (stage === 'finishing') return route.fulfill(health(93741))
+    if (stage === 'offline') {
+      failures++
+      return offline(route)
+    }
+    return route.fulfill(health(4))
+  })
+
+  await page.clock.runFor('01:05')
+  await expect(page.locator('.restart-countdown-overlay')).toContainText('Waiting for the device')
+  await expect.poll(() => probes).toBeGreaterThanOrEqual(3)
+  expect(await stillOnOldPage(page)).toBe(true)
+
+  stage = 'offline'
+  await expect.poll(() => failures).toBeGreaterThanOrEqual(2)
+  expect(await stillOnOldPage(page)).toBe(true)
+
+  stage = 'back'
+  const reloaded = page.waitForEvent('load')
+  await reloaded
+  expect(await page.evaluate(() => window.__beforeRestart)).toBeUndefined()
+})
+
+test('the restart overlay offers a manual reload when the device stays silent', async ({ page }) => {
+  await startHeaderRestart(page, offline)
+
+  // The countdown plus the whole five-minute wait.
+  await page.clock.runFor('06:10')
+  const overlay = page.locator('.restart-countdown-overlay')
+  await expect(overlay).toContainText('is still not answering')
+  expect(await stillOnOldPage(page)).toBe(true)
+
+  const reloaded = page.waitForEvent('load')
+  await overlay.getByRole('button', { name: 'Reload page' }).click()
+  await reloaded
+  expect(await page.evaluate(() => window.__beforeRestart)).toBeUndefined()
+})
+
 test('leaving with the mobile menu and restart dialog open releases the body scroll lock', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.route('**/settings.json**', route => route.fulfill({

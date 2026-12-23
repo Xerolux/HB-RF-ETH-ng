@@ -64,21 +64,35 @@
          live OUTSIDE the layout branch so they work in both layouts: an OTA-
          success can land on the login page after reboot, toasts and the
          restart countdown may fire regardless of which page is active. -->
-    <div v-if="restartUiStore.visible" class="countdown-overlay restart-countdown-overlay">
+    <div v-if="restartUiStore.visible" class="countdown-overlay restart-countdown-overlay" :data-phase="restartUiStore.phase">
       <div class="countdown-card">
         <div class="spinner-container">
           <div class="spinner-ring"></div>
           <div class="spinner-icon"><AppIcon name="refresh" /></div>
         </div>
-        <div v-if="restartUiStore.phaseTotal > 1" class="countdown-phase">
+        <div v-if="restartUiStore.phaseTotal > 1 && restartUiStore.phase !== 'waiting'" class="countdown-phase">
           <span>{{ restartUiStore.phaseIndex }}/{{ restartUiStore.phaseTotal }}</span>
         </div>
         <h2 class="countdown-title">{{ restartCountdownTitle }}</h2>
-        <div class="countdown-value">{{ restartUiStore.countdown }}</div>
+        <div v-if="restartUiStore.phase === 'waiting'" class="countdown-elapsed" data-testid="restart-waiting">{{ restartWaitElapsed }}</div>
+        <div v-else class="countdown-value">{{ restartUiStore.countdown }}</div>
         <p class="countdown-text">{{ restartCountdownText }}</p>
         <div class="progress-track">
-          <div class="progress-fill" :style="{ width: restartCountdownProgress + '%' }"></div>
+          <div
+            class="progress-fill"
+            :class="{ 'progress-fill--indeterminate': restartCountdownIndeterminate }"
+            :style="restartCountdownProgressStyle"
+          ></div>
         </div>
+        <button
+          v-if="restartUiStore.phase === 'waiting' && restartUiStore.gaveUp"
+          type="button"
+          class="btn btn-primary countdown-reload"
+          data-testid="restart-reload"
+          @click="restartUiStore.reload()"
+        >
+          {{ t('firmware.reloadPage') }}
+        </button>
       </div>
     </div>
 
@@ -92,7 +106,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
-import { useLoginStore, useRestartUiStore, useSysInfoStore } from './stores.js'
+import { useLoginStore, useRestartUiStore, useSysInfoStore, RESTART_WAIT_HINT_AFTER_S, RESTART_WAIT_MAX_S } from './stores.js'
 import NewDesignHeader from './components/NewDesignHeader.vue'
 import SponsorModal from './components/SponsorModal.vue'
 import AppToastContainer from './components/AppToastContainer.vue'
@@ -120,22 +134,47 @@ const pageTitle = computed(() => `${sysInfoStore.hostname || 'HB-RF-ETH-ng'} - H
 // declared on the route, not hard-coded to /login here.)
 const isBareLayout = computed(() => !!route.meta.bareLayout)
 // Restart-countdown overlay computeds (driven by the restart UI store). The
-// overlay is rendered below for every layout.
-const restartCountdownTitle = computed(() => (
-  restartUiStore.phase === 'sync'
+// overlay is rendered below for every layout. After the countdown the store
+// switches to the "waiting" phase: it asks the device until it is back and
+// reloads only then, so a slow restart no longer ends on the browser's
+// "unreachable" page (issue #538).
+const restartCountdownTitle = computed(() => {
+  if (restartUiStore.phase === 'waiting') return t('firmware.restartWaitingTitle')
+  return restartUiStore.phase === 'sync'
     ? t('settings.flashPause')
     : t('firmware.restarting')
-))
-const restartCountdownText = computed(() => (
+})
+const restartCountdownText = computed(() => {
+  if (restartUiStore.phase === 'waiting') {
+    if (restartUiStore.gaveUp) {
+      return t('firmware.restartWaitingGaveUp', { minutes: RESTART_WAIT_MAX_S / 60 })
+    }
+    if (restartUiStore.waitedSeconds >= RESTART_WAIT_HINT_AFTER_S) {
+      return t('firmware.restartWaitingSilent', { seconds: restartUiStore.waitedSeconds })
+    }
+    return t('firmware.restartWaitingText')
+  }
   // The sync-phase hint names the same duration the overlay is counting down,
   // so text and counter can never drift apart again.
-  restartUiStore.phase === 'sync'
+  return restartUiStore.phase === 'sync'
     ? t('firmware.restartFlashPauseHint', { seconds: restartUiStore.phaseDuration })
     : t('firmware.restartingText')
+})
+// While the device is asked no total is known and the bar keeps moving; once
+// the overlay gives up, the wait is over and the bar simply reads "done".
+const restartCountdownIndeterminate = computed(() => (
+  restartUiStore.phase === 'waiting' && !restartUiStore.gaveUp
 ))
-const restartCountdownProgress = computed(() => {
+const restartCountdownProgressStyle = computed(() => {
+  if (restartCountdownIndeterminate.value) return {}
+  if (restartUiStore.phase === 'waiting') return { width: '100%' }
   const duration = Math.max(restartUiStore.phaseDuration, 1)
-  return Math.min(100, Math.max(0, ((duration - restartUiStore.countdown) / duration) * 100))
+  const elapsed = Math.min(100, Math.max(0, ((duration - restartUiStore.countdown) / duration) * 100))
+  return { width: elapsed + '%' }
+})
+const restartWaitElapsed = computed(() => {
+  const seconds = restartUiStore.waitedSeconds
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 })
 const webUiCompatibilityWarning = computed(() => {
   const status = webUiStatus.value || {}
@@ -592,6 +631,42 @@ onUnmounted(() => {
   border-radius: inherit;
   background: white;
   transition: width 0.3s ease;
+}
+
+.countdown-elapsed {
+  font-size: var(--fs-xl);
+  line-height: 1;
+  font-weight: var(--font-weight-heavy);
+  font-variant-numeric: tabular-nums;
+  margin: var(--spacing-md) 0;
+}
+
+/* Waiting for the device: no total is known, so the bar keeps sweeping. The
+   60% wide bar never leaves the track (more than a third stays visible at
+   either end), so the overlay never looks frozen between sweeps. */
+.progress-fill--indeterminate {
+  width: 60%;
+  animation: countdown-slide 1.3s ease-in-out infinite alternate;
+}
+
+.countdown-reload {
+  margin-top: var(--spacing-lg);
+}
+
+@keyframes countdown-slide {
+  from {
+    transform: translateX(-40%);
+  }
+  to {
+    transform: translateX(70%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill--indeterminate {
+    animation: none;
+    width: 100%;
+  }
 }
 
 @keyframes spin {

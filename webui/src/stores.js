@@ -11,6 +11,21 @@ const IDLE_TIMEOUT_MS = 5 * 60 * 1000
 // every hint text must name this one value — 40/120 s drift is how the
 // overlay ended up contradicting the device before.
 export const FLASH_PAUSE_SECONDS = 35
+// Once the countdown is over the overlay asks the device instead of reloading
+// blindly. The firmware stops its monitoring workers before the link-down
+// window (seconds to roughly 90 s) and some switches keep a port in
+// listening/learning after the flap, so the device can answer well past the
+// countdown - reloading then left the user on the browser's "unreachable"
+// page, which reads as "no reboot" (issue #538).
+export const RESTART_WAIT_HINT_AFTER_S = 60
+export const RESTART_WAIT_MAX_S = 5 * 60
+const RESTART_PROBE_INTERVAL_S = 2
+const RESTART_PROBE_TIMEOUT_MS = 4000
+// A rebooted device answers /api/health with a small uptime. The old session
+// answers too while it is still stopping its workers, but with an uptime of at
+// least the countdown; reloading then would load the page straight into the
+// link-down window that follows.
+const RESTART_FRESH_UPTIME_S = 60
 const getStoredLastActivity = () => {
   const stored = Number(safeSession.get("hb-rf-eth-ng-last-activity"))
   return Number.isFinite(stored) && stored > 0 ? stored : Date.now()
@@ -150,6 +165,11 @@ export const useRestartUiStore = defineStore('restartUi', {
     phaseTotal: 1,
     phaseDuration: 30,
     timer: null,
+    waitTimer: null,
+    waitedSeconds: 0,
+    sawOffline: false,
+    gaveUp: false,
+    probing: false,
     reloadUrl: null
   }),
   actions: {
@@ -160,16 +180,36 @@ export const useRestartUiStore = defineStore('restartUi', {
       this.phaseIndex = index
       this.phaseTotal = total
     },
+    clearTimers() {
+      if (this.timer) {
+        clearInterval(this.timer)
+        this.timer = null
+      }
+      if (this.waitTimer) {
+        clearInterval(this.waitTimer)
+        this.waitTimer = null
+      }
+    },
+    reload() {
+      const url = this.reloadUrl
+      this.stop()
+      if (url) {
+        window.location.assign(url)
+      } else {
+        window.location.reload()
+      }
+    },
     start(options = {}) {
       const includeFlashPause = !!options.includeFlashPause
       const restartSeconds = options.restartSeconds || 30
       const syncSeconds = options.syncSeconds || FLASH_PAUSE_SECONDS
       this.reloadUrl = options.reloadUrl || null
 
-      if (this.timer) {
-        clearInterval(this.timer)
-        this.timer = null
-      }
+      this.clearTimers()
+      this.waitedSeconds = 0
+      this.sawOffline = false
+      this.gaveUp = false
+      this.probing = false
 
       this.visible = true
       if (includeFlashPause) {
@@ -186,22 +226,56 @@ export const useRestartUiStore = defineStore('restartUi', {
           } else {
             clearInterval(this.timer)
             this.timer = null
-            if (this.reloadUrl) {
-              window.location.assign(this.reloadUrl)
-            } else {
-              window.location.reload()
-            }
+            this.beginWaiting()
           }
         }
       }, 1000)
     },
-    stop() {
-      if (this.timer) {
-        clearInterval(this.timer)
-        this.timer = null
+    // The countdown is an estimate; only the device knows when it is back.
+    beginWaiting() {
+      this.phase = 'waiting'
+      this.countdown = 0
+      this.waitedSeconds = 0
+      this.probe()
+      this.waitTimer = setInterval(() => {
+        this.waitedSeconds += 1
+        if (this.waitedSeconds >= RESTART_WAIT_MAX_S) {
+          clearInterval(this.waitTimer)
+          this.waitTimer = null
+          this.gaveUp = true
+          return
+        }
+        if (this.waitedSeconds % RESTART_PROBE_INTERVAL_S === 0) this.probe()
+      }, 1000)
+    },
+    async probe() {
+      if (this.probing || this.gaveUp || !this.visible) return
+      this.probing = true
+      try {
+        // /api/health needs no session and is sent with "no-store". Any HTTP
+        // answer proves the server is up (firmware without the route answers
+        // 404); only a refused connection or a timeout means "still away".
+        let fresh = true
+        try {
+          const response = await axios.get('/api/health', { timeout: RESTART_PROBE_TIMEOUT_MS, silent: true })
+          const uptime = Number(response.data?.uptimeSeconds)
+          fresh = !Number.isFinite(uptime) || uptime <= RESTART_FRESH_UPTIME_S
+        } catch (error) {
+          if (!error.response) {
+            this.sawOffline = true
+            return
+          }
+        }
+        if (this.visible && (this.sawOffline || fresh)) this.reload()
+      } finally {
+        this.probing = false
       }
+    },
+    stop() {
+      this.clearTimers()
       this.visible = false
       this.reloadUrl = null
+      this.probing = false
     }
   }
 })
