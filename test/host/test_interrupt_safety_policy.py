@@ -627,10 +627,23 @@ class InterruptSafetyPolicyTest(unittest.TestCase):
             finalize.index("if (prepare_result != ESP_OK)") :
             finalize.index("esp_err_t boot_result")
         ]
-        self.assertLess(
-            prepare_failure.index("monitoring_resume_after_ota"),
-            prepare_failure.index("ota_operation_finish()"),
-        )
+        # issue #538: the image is validated and the upload reply already
+        # promised a restart, so a worker that did not acknowledge its stop
+        # must not leave the old firmware running with the new image written
+        # but never selected. The block only records the failure and drops the
+        # resume mask (monitoring_pause_for_ota rolled its partial stop back);
+        # boot selection and the reserved restart follow as usual.
+        self.assertNotIn("Restart deferred", finalize)
+        self.assertNotIn("return;", prepare_failure)
+        self.assertNotIn("vTaskDelete", prepare_failure)
+        self.assertNotIn("ota_operation_finish()", prepare_failure)
+        self.assertNotIn("OTA_FAILED", prepare_failure)
+        self.assertIn("paused_monitoring = 0", prepare_failure)
+        # The reserved restart retries the pause and, when that fails too,
+        # still reboots instead of parking the reservation.
+        restart_entry = self.read("main/system_reset.cpp")
+        forced = restart_entry[restart_entry.index("Worker quiesce failed") :]
+        self.assertIn("esp_restart()", forced)
 
 
 if __name__ == "__main__":

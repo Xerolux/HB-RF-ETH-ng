@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.7] - 2026-12-23
+
+### Upgrade notes
+
+- Back up the gateway configuration before updating. Installing the firmware restarts the gateway and briefly interrupts the CCU connection. This release ships with WebUI 1.2.3, whose restart screen waits for the gateway instead of reloading the page after a fixed countdown.
+
+### Changes
+
+- A manual firmware upload always ends in a restart: a monitoring worker that does not acknowledge its stop no longer leaves the old firmware running with the new image written but not selected.
+- Details: `docs/release-notes/firmware-2.4.7.md`
+
 ## [2.4.6] - 2026-12-20
 
 ### Upgrade notes
