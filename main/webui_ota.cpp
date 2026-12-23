@@ -637,9 +637,10 @@ httpd_uri_t get_ota_status_handler = {.uri      = "/api/ota_status",
 // The ESP32-WROOM-32 has no PSRAM; with MQTT/monitoring running, only
 // ~60 KB heap can remain. Keeping those workers alive while finalizing the
 // uploaded image and taking Ethernet down also creates avoidable contention.
-// On OTA success the device restarts and
-// everything comes back; on failure the returned mask is used to resume the
-// paused monitoring workers without requiring a manual restart.
+// On OTA success the device restarts and everything comes back. The returned
+// mask names the workers this call stopped so a failed boot selection can
+// resume them; a worker that does not acknowledge its stop is rolled back by
+// monitoring_pause_for_ota() and never defers the restart.
 static esp_err_t prepare_ota_heap(uint32_t *paused_monitoring)
 {
     if (!paused_monitoring) return ESP_ERR_INVALID_ARG;
@@ -651,7 +652,7 @@ static esp_err_t prepare_ota_heap(uint32_t *paused_monitoring)
     // TLS state, this can free several task stacks (6-8 KB each) before OTA.
     esp_err_t monitoring_pause_result = monitoring_pause_for_ota(paused_monitoring);
     if (monitoring_pause_result != ESP_OK) {
-        ESP_LOGE(TAG, "Cannot continue OTA/restart while monitoring is stopping: %s",
+        ESP_LOGE(TAG, "Monitoring workers could not be stopped before the restart: %s",
                  esp_err_to_name(monitoring_pause_result));
         return monitoring_pause_result;
     }
@@ -672,17 +673,20 @@ static void ota_finalize_task(void *pv)
     ota_finalize_ctx *ctx      = static_cast<ota_finalize_ctx *>(pv);
     uint32_t paused_monitoring = 0;
 
+    // The image is validated and the upload reply already promised a restart,
+    // so nothing below may leave the old firmware running. When a worker does
+    // not acknowledge its stop, the reserved restart retries the pause and, if
+    // that fails again, reboots without the link-down window (system_reset.cpp).
+    // Deferring here instead kept the old firmware up with the new image
+    // written but never selected (issue #538).
     esp_err_t prepare_result = prepare_ota_heap(&paused_monitoring);
     if (prepare_result != ESP_OK) {
-        webui_status_led()->setState(LED_STATE_OFF);
-        _ota_status = OTA_FAILED;
-        set_ota_error("Restart deferred: background network cleanup failed");
-        ResetInfo::storeResetReason(RESET_REASON_UPDATE_FAILED);
-        monitoring_resume_after_ota(paused_monitoring);
-        ota_operation_finish();
-        free(ctx);
-        vTaskDelete(NULL);
-        return;
+        ESP_LOGW(TAG, "Background cleanup failed before the restart (%s); restarting anyway",
+                 esp_err_to_name(prepare_result));
+        // monitoring_pause_for_ota() rolled its partial stop back, so the
+        // workers named in the mask are running again and are not ours to
+        // resume on a later "could not activate" path.
+        paused_monitoring = 0;
     }
 
     esp_err_t boot_result                = esp_ota_set_boot_partition(ctx->update_partition);
