@@ -12,7 +12,7 @@
 
 ### Verification
 
-- ESP-IDF v6.1.1 firmware build, all 42 firmware policy tests (the interrupt-safety policy now pins the finalize sequence), WebUI lint, unit tests and the 83-test Playwright regression suite.
+- ESP-IDF v6.1.1 firmware build, all 42 firmware policy tests (the interrupt-safety policy now pins the finalize sequence), WebUI lint, unit tests and the 84-test Playwright regression suite.
 - Not reproduced on hardware. The report came without a serial log; the deferred restart was found by reading the upload path, and the WebUI change covers the case where the gateway does come back, only later than the old countdown allowed.
 
 [Full changelog: v2.4.6...v2.4.7](https://github.com/Xerolux/HB-RF-ETH-ng/compare/v2.4.6...v2.4.7)
