@@ -543,6 +543,36 @@ test('settings restore is guarded against duplicates and enters restart synchron
   await expect(page.locator('.restart-countdown-overlay')).toContainText('Restart Sync')
 })
 
+test('a restart that moves the gateway to another address leaves when the countdown ends', async ({ page }) => {
+  // The backup carries a static IP, so the gateway answers at a new address
+  // after the restart. The old one stays silent, which the waiting phase
+  // would take for "still rebooting" — the page has to leave as before.
+  const movedBackup = { ...settings, useDHCP: false, localIP: '192.168.1.201' }
+  await page.route('**/settings.json**', route => route.fulfill({
+    contentType: 'application/json', body: JSON.stringify({ settings })
+  }))
+  await page.route('**/api/restore', route => route.fulfill({
+    contentType: 'application/json', body: JSON.stringify({ success: true })
+  }))
+  await page.route('http://192.168.1.201:1234/**', route => route.fulfill({
+    contentType: 'text/html', body: '<html><body>moved</body></html>'
+  }))
+  await page.clock.install()
+
+  await page.goto(`${BASE_URL}/settings?tab=backup`)
+  await page.evaluate(() => { window.confirm = () => true })
+  await page.locator('input.file-input').setInputFiles({
+    name: 'settings.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(movedBackup))
+  })
+  await page.getByRole('button', { name: 'Restore', exact: true }).click()
+  await expect(page.locator('.restart-countdown-overlay')).toBeVisible()
+
+  await page.clock.runFor('01:05')
+  await page.waitForURL('http://192.168.1.201:1234/')
+})
+
 test('recovery mirrors the current New Design shell and links back to the normal WebUI', async () => {
   const source = await readFile('../main/system_overview_api.cpp', 'utf8')
   const recoveryPage = source.slice(

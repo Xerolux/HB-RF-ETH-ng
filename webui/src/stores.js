@@ -26,6 +26,13 @@ const RESTART_PROBE_TIMEOUT_MS = 4000
 // least the countdown; reloading then would load the page straight into the
 // link-down window that follows.
 const RESTART_FRESH_UPTIME_S = 60
+const restartTargetIsSameOrigin = (url) => {
+  try {
+    return new URL(url, window.location.href).origin === window.location.origin
+  } catch {
+    return false
+  }
+}
 const getStoredLastActivity = () => {
   const stored = Number(safeSession.get("hb-rf-eth-ng-last-activity"))
   return Number.isFinite(stored) && stored > 0 ? stored : Date.now()
@@ -233,6 +240,14 @@ export const useRestartUiStore = defineStore('restartUi', {
     },
     // The countdown is an estimate; only the device knows when it is back.
     beginWaiting() {
+      // A restart that moves the gateway to another address (a static IP
+      // changed in the settings or in a restored backup) cannot be probed
+      // here: this origin stays silent for good. Leave when the countdown
+      // ends, as the overlay always did.
+      if (this.reloadUrl && !restartTargetIsSameOrigin(this.reloadUrl)) {
+        this.reload()
+        return
+      }
       this.phase = 'waiting'
       this.countdown = 0
       this.waitedSeconds = 0

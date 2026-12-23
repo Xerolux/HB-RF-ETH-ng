@@ -15,12 +15,12 @@
 ### ✨ Improvements
 
 - **Clear guidance when the gateway stays silent.** After 60 seconds without an answer the overlay says so. After five minutes it stops asking and offers "Reload page" together with the hint to briefly interrupt the power supply (with PoE: unplug and reconnect the network cable).
-- The waiting phase applies to every restart the WebUI starts: firmware update, manual restart, factory reset, a settings change and a restored backup.
+- The waiting phase applies to every restart the WebUI starts: firmware update, manual restart, factory reset, settings change and a restored backup. The one exception is a restart that moves the gateway to another address (a changed static IP): then the page changes to that address when the countdown ends, as before.
 - Available in German, English, French and Italian.
 
 ### 🧪 Verification
 
-- Three new browser tests cover a gateway that comes back late, one that is still finishing when the countdown ends and one that stays silent. The 83-test Playwright regression suite, 12 unit tests, the translation parity check for de/en/fr/it, lint and a production build pass.
+- Four new browser tests cover a gateway that comes back late, one that is still finishing when the countdown ends, one that stays silent and a restore that moves the gateway to another address. The 84-test Playwright regression suite, 12 unit tests, the translation parity check for de/en/fr/it, lint and a production build pass.
 - No on-device test was performed for this WebUI-only release.
 
 ### ☕ Support the project
