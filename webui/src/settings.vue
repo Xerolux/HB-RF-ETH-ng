@@ -99,6 +99,45 @@
                   {{ t('settings.changePasswordBtn') }}
                 </BButton>
               </div>
+
+              <!-- Browser-local inactivity timeout (issue #541). Applied at
+                   once and kept in this browser only, so it is neither part of
+                   the device settings payload nor of the unsaved-changes
+                   tracker. -->
+              <div class="security-item">
+                <div class="security-info">
+                  <h4 id="settings-idleTimeout-label">{{ t('settings.idleTimeout') }}</h4>
+                  <p>{{ t('settings.idleTimeoutHint') }}</p>
+                </div>
+                <div class="security-control-row">
+                  <BFormSelect
+                    id="settings-idleTimeout"
+                    class="security-control"
+                    aria-labelledby="settings-idleTimeout-label"
+                    :model-value="idleTimeoutSelection"
+                    :options="idleTimeoutOptions"
+                    @update:model-value="onIdleTimeoutSelect"
+                  />
+                  <div v-if="idleTimeoutSelection === IDLE_TIMEOUT_CUSTOM" class="security-control">
+                    <BFormInput
+                      id="settings-idleTimeoutCustom"
+                      v-model="idleTimeoutCustom"
+                      type="number"
+                      inputmode="numeric"
+                      :min="IDLE_TIMEOUT_MINUTES_MIN"
+                      :max="IDLE_TIMEOUT_MINUTES_MAX"
+                      step="1"
+                      aria-labelledby="settings-idleTimeout-label"
+                      :state="idleTimeoutCustomError ? false : null"
+                      @input="idleTimeoutCustomError = false"
+                      @change="applyCustomIdleTimeout"
+                    />
+                    <BFormInvalidFeedback v-if="idleTimeoutCustomError">
+                      {{ t('settings.idleTimeoutInvalid', { max: IDLE_TIMEOUT_MINUTES_MAX }) }}
+                    </BFormInvalidFeedback>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -746,7 +785,11 @@ import {
   requiredIf,
   requiredUnless
 } from '@vuelidate/validators'
-import { useSettingsStore, useUiStore, useSysInfoStore, useRestartUiStore, useExperimentalStore, FLASH_PAUSE_SECONDS } from './stores.js'
+import {
+  useSettingsStore, useUiStore, useSysInfoStore, useRestartUiStore, useExperimentalStore,
+  useLoginStore, FLASH_PAUSE_SECONDS,
+  IDLE_TIMEOUT_MINUTES_DEFAULT, IDLE_TIMEOUT_MINUTES_MIN, IDLE_TIMEOUT_MINUTES_MAX
+} from './stores.js'
 import PasswordChangeModal from './components/PasswordChangeModal.vue'
 import FactoryResetModal from './components/FactoryResetModal.vue'
 import ThemeSettings from './theme.vue'
@@ -760,6 +803,7 @@ const uiStore = useUiStore()
 const sysInfoStore = useSysInfoStore()
 const restartUiStore = useRestartUiStore()
 const experimentalStore = useExperimentalStore()
+const loginStore = useLoginStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -896,6 +940,64 @@ function onToggleExperimental(value) {
     message: value ? t('settings.showExperimentalOn') : t('settings.showExperimentalOff'),
     duration: 2200
   })
+}
+
+// Inactivity timeout (issue #541): a browser-local preference owned by
+// useLoginStore. The presets cover the common durations; "custom" reveals a
+// free entry from 1 to IDLE_TIMEOUT_MINUTES_MAX minutes. Everything applies at
+// once — there is nothing to save on the device, which is why this stays out
+// of buildSettingsPayload() and of the unsaved-changes tracker.
+const IDLE_TIMEOUT_CUSTOM = 'custom'
+const idleTimeoutPresets = [
+  IDLE_TIMEOUT_MINUTES_DEFAULT, 15, 30, 60, 120, 480, IDLE_TIMEOUT_MINUTES_MAX
+]
+const idleTimeoutOptionLabel = (minutes) => {
+  if (minutes === IDLE_TIMEOUT_MINUTES_DEFAULT) return t('settings.idleTimeoutDefaultOption', { minutes })
+  if (minutes === IDLE_TIMEOUT_MINUTES_MAX) return t('settings.idleTimeoutMaxOption', { minutes })
+  return t('settings.idleTimeoutMinutes', { minutes })
+}
+const idleTimeoutOptions = computed(() => [
+  ...idleTimeoutPresets.map(minutes => ({ value: String(minutes), text: idleTimeoutOptionLabel(minutes) })),
+  { value: IDLE_TIMEOUT_CUSTOM, text: t('settings.idleTimeoutCustom') }
+])
+const applyIdleTimeout = (minutes) => {
+  if (!loginStore.setIdleTimeoutMinutes(minutes)) return false
+  uiStore.pushToast({
+    type: 'info',
+    title: t('common.success'),
+    message: t('settings.idleTimeoutSaved', { minutes }),
+    duration: 2200
+  })
+  return true
+}
+// What the select shows: a preset, or IDLE_TIMEOUT_CUSTOM while the free entry
+// is in use. This is page state — the store only ever holds a valid number of
+// minutes, so choosing "custom" alone must not be derived from it.
+const idleTimeoutSelectionFor = (minutes) => idleTimeoutPresets.includes(minutes)
+  ? String(minutes)
+  : IDLE_TIMEOUT_CUSTOM
+const idleTimeoutSelection = ref('')
+watch(() => loginStore.idleTimeoutMinutes, (minutes) => {
+  idleTimeoutSelection.value = idleTimeoutSelectionFor(minutes)
+}, { immediate: true })
+const onIdleTimeoutSelect = (value) => {
+  idleTimeoutSelection.value = value
+  if (value !== IDLE_TIMEOUT_CUSTOM) applyIdleTimeout(Number(value))
+}
+const idleTimeoutCustom = ref('')
+const idleTimeoutCustomError = ref(false)
+watch([idleTimeoutSelection, () => loginStore.idleTimeoutMinutes], ([selection, minutes]) => {
+  // Opening the free entry starts from the value in force, so a stored custom
+  // value such as 45 shows up as 45 rather than as an empty field. Following
+  // the store value also keeps the field current when another tab of this
+  // browser changes the timeout while it is open.
+  if (selection === IDLE_TIMEOUT_CUSTOM) {
+    idleTimeoutCustom.value = String(minutes)
+    idleTimeoutCustomError.value = false
+  }
+}, { immediate: true })
+const applyCustomIdleTimeout = (event) => {
+  idleTimeoutCustomError.value = !applyIdleTimeout(Number(event.target.value))
 }
 
 // LED Programs

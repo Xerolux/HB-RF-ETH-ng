@@ -195,6 +195,14 @@ export default {
     adminUsernameHint: 'Standard ist admin. Kann für Passwortmanager oder mehrere Geräte angepasst werden.',
     changePasswordHint: 'Ändern Sie Ihr Administrator-Passwort für sicheren Zugriff',
     changePasswordBtn: 'Passwort ändern',
+    idleTimeout: 'Automatischer Logout bei Inaktivität',
+    idleTimeoutHint: 'Nach dieser Zeit ohne Tastatur- oder Mauseingabe werden Sie automatisch abgemeldet. Automatische Aktualisierungen zählen nicht als Aktivität. Die Einstellung wird nur in diesem Browser gespeichert.',
+    idleTimeoutMinutes: '{minutes} Minuten',
+    idleTimeoutDefaultOption: '{minutes} Minuten (Standard)',
+    idleTimeoutMaxOption: '{minutes} Minuten (24 Stunden)',
+    idleTimeoutCustom: 'Eigener Wert (Minuten)…',
+    idleTimeoutInvalid: 'Geben Sie eine ganze Zahl von 1 bis {max} Minuten ein.',
+    idleTimeoutSaved: 'Automatischer Logout nach {minutes} Minuten ohne Eingabe',
 
     // Network Settings
     networkSettings: 'Netzwerkeinstellungen',

@@ -195,6 +195,14 @@ export default {
     adminUsernameHint: 'Par défaut : admin. Peut être modifié pour les gestionnaires de mots de passe ou plusieurs appareils.',
     changePasswordHint: 'Changez votre mot de passe administrateur pour un accès sécurisé',
     changePasswordBtn: 'Changer le mot de passe',
+    idleTimeout: 'Déconnexion automatique après inactivité',
+    idleTimeoutHint: 'Passé ce délai sans saisie au clavier ni à la souris, vous êtes déconnecté automatiquement. Les actualisations automatiques ne comptent pas comme une activité. Le réglage est enregistré uniquement dans ce navigateur.',
+    idleTimeoutMinutes: '{minutes} minutes',
+    idleTimeoutDefaultOption: '{minutes} minutes (par défaut)',
+    idleTimeoutMaxOption: '{minutes} minutes (24 heures)',
+    idleTimeoutCustom: 'Personnalisé (minutes)…',
+    idleTimeoutInvalid: 'Saisissez un nombre entier de 1 à {max} minutes.',
+    idleTimeoutSaved: 'Déconnexion automatique après {minutes} minutes sans saisie',
 
     // Network Settings
     networkSettings: 'Paramètres réseau',

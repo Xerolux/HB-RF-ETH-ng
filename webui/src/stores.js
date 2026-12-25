@@ -3,7 +3,25 @@ import axios from 'axios'
 import { safeLocal, safeSession } from './composables/useSafeStorage'
 import { accentFillColor } from './composables/contrastFill'
 
-const IDLE_TIMEOUT_MS = 5 * 60 * 1000
+// Inactivity timeout of the WebUI session, in minutes (issue #541). It is a
+// browser-local preference on purpose: it only governs this client's automatic
+// logout and never touches the device, the CCU connection or the radio link.
+export const IDLE_TIMEOUT_MINUTES_DEFAULT = 5
+export const IDLE_TIMEOUT_MINUTES_MIN = 1
+export const IDLE_TIMEOUT_MINUTES_MAX = 24 * 60
+export const IDLE_TIMEOUT_STORAGE_KEY = 'idleTimeoutMinutes'
+
+export const isValidIdleTimeoutMinutes = (value) =>
+  Number.isInteger(value) && value >= IDLE_TIMEOUT_MINUTES_MIN && value <= IDLE_TIMEOUT_MINUTES_MAX
+
+const getStoredIdleTimeoutMinutes = () => {
+  // Anything invalid (missing, corrupted, out of range) falls back to the
+  // default, so a bad stored value can neither disable the logout nor cut it
+  // below one minute.
+  const stored = Number(safeLocal.get(IDLE_TIMEOUT_STORAGE_KEY))
+  return isValidIdleTimeoutMinutes(stored) ? stored : IDLE_TIMEOUT_MINUTES_DEFAULT
+}
+const idleTimeoutMs = (minutes) => minutes * 60 * 1000
 
 // The restart sync mirrors the firmware's fixed Ethernet link-down window
 // (system_reset.cpp holds the PHY in reset for 7 x 5 s = 35 s so the CCU
@@ -324,8 +342,9 @@ export const useExperimentalStore = defineStore('experimental', {
 export const useLoginStore = defineStore('login', {
   state: () => {
     const token = safeSession.get("hb-rf-eth-ng-pw") || ""
+    const idleTimeoutMinutes = getStoredIdleTimeoutMinutes()
     const lastActivity = getStoredLastActivity()
-    const sessionExpired = token && Date.now() - lastActivity > IDLE_TIMEOUT_MS
+    const sessionExpired = token && Date.now() - lastActivity > idleTimeoutMs(idleTimeoutMinutes)
 
     if (sessionExpired) {
       safeSession.remove("hb-rf-eth-ng-pw")
@@ -335,6 +354,7 @@ export const useLoginStore = defineStore('login', {
     return {
       isLoggedIn: !!token && !sessionExpired,
       token: sessionExpired ? "" : token,
+      idleTimeoutMinutes,
       passwordChanged: true, // Default to true to avoid blocking if unknown
       lastActivity: sessionExpired ? Date.now() : lastActivity,
       // Why the last login attempt failed: '' (none), 'invalid' or 'locked'
@@ -369,10 +389,23 @@ export const useLoginStore = defineStore('login', {
         safeSession.set("hb-rf-eth-ng-last-activity", this.lastActivity)
       }
     },
+    // Applies and stores a new inactivity timeout. A value outside
+    // 1..1440 minutes is rejected without touching the running session.
+    setIdleTimeoutMinutes(minutes) {
+      if (!isValidIdleTimeoutMinutes(minutes)) return false
+      this.idleTimeoutMinutes = minutes
+      safeLocal.set(IDLE_TIMEOUT_STORAGE_KEY, String(minutes))
+      return true
+    },
+    // Re-reads the stored value: another tab of this browser changed it
+    // (storage event) or a factory reset cleared the browser storage.
+    syncIdleTimeout() {
+      this.idleTimeoutMinutes = getStoredIdleTimeoutMinutes()
+    },
     checkActivity() {
       if (this.isLoggedIn) {
         const now = Date.now()
-        if (now - this.lastActivity > IDLE_TIMEOUT_MS) {
+        if (now - this.lastActivity > idleTimeoutMs(this.idleTimeoutMinutes)) {
           this.logout()
           return true
         }
