@@ -85,7 +85,7 @@ Die Firmware wurde kürzlich mit wichtigen neuen Funktionen und Verbesserungen a
 * **Memory Safety** - `secure_zero` zum sicheren Löschen sensibler Daten, XOR-basierter Constant-Time `secure_strcmp`
 * **Benutzername + Passwort Authentifizierung** - Standard-Benutzername `admin`, spaeter in den Einstellungen aenderbar
 * Stärkere Passwort-Anforderungen (8 Zeichen, Groß-/Kleinschreibung, Zahlen) mit Stärke-Anzeige
-* **Persistente Sessions** via `localStorage` mit automatischem Logout nach 10 Minuten Inaktivität (Cross-Tab-synchronisiert)
+* **Persistente Sessions** mit automatischem Logout nach Inaktivität (Standard 5 Minuten; in den WebUI-Einstellungen von 1 Minute bis 24 Stunden konfigurierbar, pro Browser gespeichert)
 * **Rate Limiting** bei Login-Versuchen mit vollständigem IPv4/IPv6-Support
 * Moderne Security Headers (CSP, X-Frame-Options, etc.)
 * HTTP gzip Kompression für schnellere Übertragung
@@ -143,7 +143,7 @@ Die Benutzeroberfläche wurde speziell für mobile Endgeräte optimiert und biet
 * **Sessions überleben Neustarts**: Der Authentifizierungs-Token wird in NVS gespeichert
 * Login bleibt nach Firmware-Updates und Geräte-Reboots erhalten
 * Beim Update auf die Benutzername-Pflicht werden alte Browser-Tokens einmalig ungueltig; Anmeldung danach mit Benutzername `admin` und dem bestehenden Administrator-Passwort
-* **Automatisches Logout** nach 10 Minuten Inaktivität (Cross-Tab-synchronisiert)
+* **Automatisches Logout** nach Inaktivität (Standard 5 Minuten; in den WebUI-Einstellungen von 1 Minute bis 24 Stunden konfigurierbar, pro Browser gespeichert)
 * Token wird bei Passwortänderung neu generiert und beim Werkreset gelöscht
 
 ### Sicherheits-Header

@@ -195,6 +195,14 @@ export default {
     adminUsernameHint: 'Defaults to admin. Change it here for password managers or multi-device setups.',
     changePasswordHint: 'Change your administrator password for secure access',
     changePasswordBtn: 'Change Password',
+    idleTimeout: 'Automatic logout after inactivity',
+    idleTimeoutHint: 'After this period without keyboard or mouse input you are logged out automatically. Automatic refreshes do not count as activity. The setting is stored in this browser only.',
+    idleTimeoutMinutes: '{minutes} minutes',
+    idleTimeoutDefaultOption: '{minutes} minutes (default)',
+    idleTimeoutMaxOption: '{minutes} minutes (24 hours)',
+    idleTimeoutCustom: 'Custom (minutes)…',
+    idleTimeoutInvalid: 'Enter a whole number from 1 to {max} minutes.',
+    idleTimeoutSaved: 'Automatic logout after {minutes} minutes without input',
 
     // Network Settings
     networkSettings: 'Network Settings',

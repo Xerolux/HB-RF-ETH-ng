@@ -195,6 +195,14 @@ export default {
     adminUsernameHint: 'Il valore predefinito è admin. Può essere modificato per i gestori di password o più dispositivi.',
     changePasswordHint: 'Cambia la password di amministratore per un accesso sicuro',
     changePasswordBtn: 'Cambia Password',
+    idleTimeout: 'Logout automatico dopo inattività',
+    idleTimeoutHint: 'Trascorso questo tempo senza input da tastiera o mouse si viene disconnessi automaticamente. Gli aggiornamenti automatici non contano come attività. L\'impostazione viene salvata solo in questo browser.',
+    idleTimeoutMinutes: '{minutes} minuti',
+    idleTimeoutDefaultOption: '{minutes} minuti (predefinito)',
+    idleTimeoutMaxOption: '{minutes} minuti (24 ore)',
+    idleTimeoutCustom: 'Personalizzato (minuti)…',
+    idleTimeoutInvalid: 'Inserire un numero intero da 1 a {max} minuti.',
+    idleTimeoutSaved: 'Logout automatico dopo {minutes} minuti senza input',
 
     // Network Settings
     networkSettings: 'Impostazioni di Rete',

@@ -2,7 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import { createRouter, createWebHistory } from 'vue-router'
 import axios from 'axios'
-import { useLoginStore, useThemeStore, useUiStore } from './stores.js'
+import { useLoginStore, useThemeStore, useUiStore, IDLE_TIMEOUT_STORAGE_KEY } from './stores.js'
 
 import './styles/bootstrap.scss'
 
@@ -243,11 +243,23 @@ idleCheckInterval = window.setInterval(() => {
   }
 }, 30000)
 
+// The inactivity timeout is a preference of the browser, not of one tab: a
+// session that is already open in another tab follows a change made here.
+// A factory reset clears the browser storage (key null), which lands on the
+// default the same way.
+const syncIdleTimeout = (event) => {
+  if (event.key === IDLE_TIMEOUT_STORAGE_KEY || event.key === null) {
+    useLoginStore().syncIdleTimeout()
+  }
+}
+window.addEventListener('storage', syncIdleTimeout)
+
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     for (const eventName of activityEvents) {
       window.removeEventListener(eventName, updateActivity)
     }
+    window.removeEventListener('storage', syncIdleTimeout)
     if (idleCheckInterval !== null) {
       window.clearInterval(idleCheckInterval)
     }

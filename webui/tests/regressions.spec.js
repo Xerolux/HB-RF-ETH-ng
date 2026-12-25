@@ -2508,6 +2508,152 @@ test('an idle timeout returns to the page after the next login', async ({ page }
   })
 })
 
+// ---- Inactivity timeout (issue #541) --------------------------------------
+// The timeout is a browser-local preference from 1 to 1440 minutes with a
+// five-minute default. logout() drops the session token synchronously, so the
+// token is the reliable signal for "still logged in" under a faked clock.
+const IDLE_TIMEOUT_KEY = 'idleTimeoutMinutes'
+const storedIdleTimeout = page => page.evaluate(key => localStorage.getItem(key), IDLE_TIMEOUT_KEY)
+const sessionToken = page => page.evaluate(() => sessionStorage.getItem('hb-rf-eth-ng-pw'))
+const mockSettings = page => page.route('**/settings.json**', route => route.fulfill({
+  contentType: 'application/json', body: JSON.stringify({ settings })
+}))
+
+test('the inactivity timeout defaults to five minutes and offers presets up to 24 hours', async ({ page }) => {
+  await mockSettings(page)
+  await page.goto(`${BASE_URL}/settings`)
+
+  const select = page.locator('#settings-idleTimeout')
+  await expect(select).toBeVisible()
+  await expect(select).toHaveValue('5')
+  expect(await select.locator('option').evaluateAll(options => options.map(option => option.value)))
+    .toEqual(['5', '15', '30', '60', '120', '480', '1440', 'custom'])
+  await expect(select.locator('option:checked')).toHaveText('5 minutes (default)')
+  await expect(select.locator('option[value="1440"]')).toHaveText('1440 minutes (24 hours)')
+  await expect(page.locator('#settings-idleTimeoutCustom')).toHaveCount(0)
+  // Nothing is written until the user makes a choice: the default is the
+  // absence of a preference.
+  expect(await storedIdleTimeout(page)).toBeNull()
+})
+
+test('a chosen inactivity timeout is kept in the browser and out of the device settings', async ({ page }) => {
+  await page.clock.install()
+  let deviceSaves = 0
+  await page.route('**/settings.json**', route => {
+    if (route.request().method() === 'POST') deviceSaves++
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ settings }) })
+  })
+  await page.goto(`${BASE_URL}/settings`)
+
+  await page.locator('#settings-idleTimeout').selectOption('120')
+  await expect(page.locator('.app-toast', { hasText: 'Automatic logout after 120 minutes without input' })).toBeVisible()
+  expect(await storedIdleTimeout(page)).toBe('120')
+  // The preference is browser-local: it never travels to the device.
+  expect(deviceSaves).toBe(0)
+
+  // It survives a reload and governs the running session: six idle minutes end
+  // the five-minute default (see the test above) but not this one.
+  await page.reload()
+  await expect(page.locator('#settings-idleTimeout')).toHaveValue('120')
+  await page.clock.fastForward('06:00')
+  expect(await sessionToken(page)).toBe('device-secret-token')
+  await expect(page).toHaveURL(/\/settings(\?|$)/)
+})
+
+test('a custom inactivity timeout is validated and stored as entered', async ({ page }) => {
+  await mockSettings(page)
+  await page.goto(`${BASE_URL}/settings`)
+
+  await page.locator('#settings-idleTimeout').selectOption('custom')
+  const input = page.locator('#settings-idleTimeoutCustom')
+  await expect(input).toBeVisible()
+  // The free entry opens with the value in force.
+  await expect(input).toHaveValue('5')
+
+  for (const rejected of ['0', '1441', '12.5', '']) {
+    await input.fill(rejected)
+    await input.blur()
+    await expect(page.getByText('Enter a whole number from 1 to 1440 minutes.')).toBeVisible()
+    expect(await storedIdleTimeout(page)).toBeNull()
+  }
+
+  await input.fill('45')
+  await input.blur()
+  await expect(page.getByText('Enter a whole number from 1 to 1440 minutes.')).toHaveCount(0)
+  await expect(page.locator('.app-toast', { hasText: 'Automatic logout after 45 minutes without input' })).toBeVisible()
+  await expect(page.locator('#settings-idleTimeout')).toHaveValue('custom')
+  expect(await storedIdleTimeout(page)).toBe('45')
+
+  // The accepted value survives a reload as a custom entry.
+  await page.reload()
+  await expect(page.locator('#settings-idleTimeout')).toHaveValue('custom')
+  await expect(input).toHaveValue('45')
+
+  // Picking a preset replaces it.
+  await page.locator('#settings-idleTimeout').selectOption('30')
+  expect(await storedIdleTimeout(page)).toBe('30')
+  await expect(page.locator('#settings-idleTimeoutCustom')).toHaveCount(0)
+})
+
+for (const stored of ['abc', '', '0', '-5', '1441', '12.5']) {
+  test(`an invalid stored inactivity timeout (${JSON.stringify(stored)}) falls back to five minutes`, async ({ page }) => {
+    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [IDLE_TIMEOUT_KEY, stored])
+    await mockSettings(page)
+    await page.goto(`${BASE_URL}/settings`)
+    await expect(page.locator('#settings-idleTimeout')).toHaveValue('5')
+    // The rejected value is not repaired behind the user's back; the session
+    // simply runs on the default until a valid choice is made.
+    expect(await storedIdleTimeout(page)).toBe(stored)
+  })
+}
+
+for (const [stored, shown, idleTime, staysLoggedIn] of [
+  ['1440', '1440', '23:00', true],
+  ['1', 'custom', '06:00', false]
+]) {
+  test(`a stored inactivity timeout of ${stored} minute(s) governs the running session`, async ({ page }) => {
+    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [IDLE_TIMEOUT_KEY, stored])
+    await page.clock.install()
+    await mockSettings(page)
+    await page.goto(`${BASE_URL}/settings`)
+    await expect(page.locator('#settings-idleTimeout')).toHaveValue(shown)
+
+    await page.clock.fastForward(idleTime)
+    expect(await sessionToken(page)).toBe(staysLoggedIn ? 'device-secret-token' : null)
+    if (!staysLoggedIn) await expect(page).toHaveURL(/\/login\?redirect=/)
+  })
+}
+
+test('a session that is already open in another tab follows the new inactivity timeout', async ({ page }) => {
+  // The timeout belongs to the browser, not to one tab. This tab keeps the
+  // default until the other tab changes it; it must follow without a reload.
+  const other = await page.context().newPage()
+  await other.addInitScript(() => {
+    if (!localStorage.getItem('locale')) localStorage.setItem('locale', 'en')
+    sessionStorage.setItem('hb-rf-eth-ng-pw', 'device-secret-token')
+    sessionStorage.setItem('hb-rf-eth-ng-last-activity', String(Date.now()))
+  })
+  await other.route('**/sysinfo.json**', route => route.fulfill({
+    contentType: 'application/json',
+    body: JSON.stringify({ sysInfo: { currentVersion: '2.2.4-Beta.3' } })
+  }))
+  await mockSettings(other)
+  await other.clock.install()
+  await other.goto(`${BASE_URL}/`)
+  await expect(other.locator('a[href="/settings"]').first()).toBeVisible()
+
+  await mockSettings(page)
+  await page.goto(`${BASE_URL}/settings`)
+  await page.locator('#settings-idleTimeout').selectOption('120')
+
+  // Six idle minutes end a five-minute session; this one now lasts two hours.
+  await other.clock.fastForward('06:00')
+  expect(await sessionToken(other)).toBe('device-secret-token')
+
+  await other.locator('a[href="/settings"]').first().click()
+  await expect(other.locator('#settings-idleTimeout')).toHaveValue('120')
+})
+
 for (const surface of ['page', 'modal']) {
   test(`${surface}: a new password longer than 32 characters is rejected before it is sent`, async ({ page }) => {
     // The firmware caps passwords at 32 characters; the client used to accept
