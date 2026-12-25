@@ -9,16 +9,16 @@
   "releaseUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/tag/v2.4.7",
   "notesUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/tag/v2.4.7",
   "webui": {
-    "version": "1.2.3",
+    "version": "1.2.4",
     "design": "newdesign",
     "apiVersion": 1,
     "minFirmwareVersion": "2.3.1",
-    "downloadUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/download/v2.4.7/webui_1.2.3.bin",
-    "sha256": "f04a7ee396277bea7ba82014e85504f20573b7c820d9d9880ba1587ed68353b8",
+    "downloadUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/download/webui-v1.2.4/webui_1.2.4.bin",
+    "sha256": "73fc393397071bfc0fb0041544203e4b5ef33eb732ac45a01a188eb932487ca4",
     "size": 327680,
     "partition": "spiffs",
     "format": 1,
-    "releaseUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/tag/v2.4.7",
-    "publishedAt": "2026-12-23T20:27:01Z"
+    "releaseUrl": "https://github.com/Xerolux/HB-RF-ETH-ng/releases/tag/webui-v1.2.4",
+    "publishedAt": "2026-12-25T11:15:21Z"
   }
 }
