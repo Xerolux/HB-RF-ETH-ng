@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <memory>
+#include <new>
 #include <sys/stat.h>
 
 #include "cJSON.h"
@@ -25,6 +27,7 @@
 #include "crash_blackbox.h"
 #include "nvs_storage_lock.h"
 #include "security_headers.h"
+#include "webui_asset_cache.h"
 #include "webui_compatibility.h"
 #include "webui_route_gate.h"
 
@@ -604,6 +607,20 @@ WrappedRoute *allocate_route()
     return nullptr;
 }
 
+// 8 KiB read blocks (was 2 KiB): SPIFFS hands a read to the VFS page by page
+// (256 B), so quartering the number of fread() calls is a direct saving on the
+// ~220 KiB main.js transfer, and with TCP_NODELAY every httpd_resp_send_chunk()
+// costs three send() calls (length line, data, CRLF) - large blocks keep that
+// overhead at one framing per 8 KiB instead of one per 2 KiB. Allocated on the
+// heap: the httpd task runs on 8 KiB of stack, which only leaves room for the
+// 2 KiB fallback below.
+// A plain Content-Length response instead of the chunked framing is not an
+// option: httpd_resp_send() writes its own Content-Length header from the
+// block it is handed, so a body streamed in several blocks can only go out
+// chunked (or the whole file in one call, which does not fit the heap).
+constexpr size_t EXTERNAL_FILE_BUFFER_SIZE          = 8192;
+constexpr size_t EXTERNAL_FILE_BUFFER_FALLBACK_SIZE = 2048;
+
 esp_err_t stream_external_file(httpd_req_t *req, const AssetSpec *asset)
 {
     if (!asset) return ESP_ERR_INVALID_ARG;
@@ -614,14 +631,18 @@ esp_err_t stream_external_file(httpd_req_t *req, const AssetSpec *asset)
     add_security_headers(req);
     httpd_resp_set_type(req, asset->content_type);
     httpd_resp_set_hdr(req, "Content-Encoding", asset->content_encoding);
-    httpd_resp_set_hdr(req, "Cache-Control",
-                       "no-store, no-cache, must-revalidate, max-age=0");
+    add_asset_cache_headers(req, strcmp(asset->uri, "/*") == 0);
 
-    char buffer[2048];
+    std::unique_ptr<char[]> heap_buffer(new (std::nothrow) char[EXTERNAL_FILE_BUFFER_SIZE]);
+    char stack_buffer[EXTERNAL_FILE_BUFFER_FALLBACK_SIZE];
+    char *buffer = heap_buffer ? heap_buffer.get() : stack_buffer;
+    const size_t buffer_size =
+        heap_buffer ? EXTERNAL_FILE_BUFFER_SIZE : EXTERNAL_FILE_BUFFER_FALLBACK_SIZE;
+
     esp_err_t result = ESP_OK;
     while (!feof(file))
     {
-        const size_t count = fread(buffer, 1, sizeof(buffer), file);
+        const size_t count = fread(buffer, 1, buffer_size, file);
         if (count > 0)
         {
             result = httpd_resp_send_chunk(req, buffer, count);

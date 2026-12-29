@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The browser caches the WebUI's JavaScript, CSS, icon and manifest files: the firmware answers their content-hashed URLs (`?v=…`) with `max-age=31536000, immutable` instead of `no-store`, so a repeat visit takes the ~270 KiB bundle from the browser cache instead of the ESP32. The HTML shell stays uncacheable, so a WebUI update is picked up on the next load.
+- WebUI assets from the SPIFFS partition are streamed in 8 KiB blocks instead of 2 KiB.
+- The firmware is compiled with `-O2` instead of `-Os` (ESP-IDF "Optimize for performance"). The image grows by about 7 %, IRAM use is 63 %.
+- The header's update-status poll pauses while the browser tab is hidden and reads once when the tab is shown again.
+
 ## [2.4.7] - 2026-12-23
 
 ### Upgrade notes

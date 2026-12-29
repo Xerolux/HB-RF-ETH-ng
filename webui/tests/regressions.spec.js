@@ -2223,6 +2223,39 @@ test('a logged request failure never prints the admin token', async ({ page }) =
   expect(await page.evaluate(() => window.__loggedAuthorizations)).toEqual([])
 })
 
+test('the header update poll stays silent in a hidden tab and catches up on return', async ({ page }) => {
+  // The header polls /api/update/status every 8 s on every page. A hidden tab
+  // cannot show the install chip, so polling there only loaded the ESP32 for
+  // nothing; the poll now skips the request and reads once when the tab is
+  // shown again.
+  let statusReads = 0
+  await mockUpdateCenter(page, { onUpdateStatus: async () => { statusReads++ } })
+  await page.addInitScript(() => {
+    // document.hidden is read-only on the instance; shadow it for this document.
+    window.__tabHidden = true
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__tabHidden })
+  })
+  await page.clock.install()
+
+  await page.goto(`${BASE_URL}/about`)
+  await page.getByRole('heading', { name: 'About' }).waitFor()
+
+  await page.clock.runFor('00:30')
+  expect(statusReads).toBe(0)
+
+  await page.evaluate(() => {
+    window.__tabHidden = false
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect.poll(() => statusReads).toBe(1)
+
+  // Visible again: the next 8 s tick polls like before. One tick at a time,
+  // because the status search folds a tick that lands while the previous
+  // request is still in flight into that request.
+  await page.clock.runFor('00:08')
+  await expect.poll(() => statusReads).toBeGreaterThanOrEqual(2)
+})
+
 test('the login error banner can be dismissed', async ({ page }) => {
   await page.route('**/login.json', route => route.fulfill({
     status: 401, contentType: 'application/json', body: JSON.stringify({ isAuthenticated: false })

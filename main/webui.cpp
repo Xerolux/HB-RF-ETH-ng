@@ -48,6 +48,7 @@
 #include "event_journal.h"
 #include "rate_limiter.h"
 #include "security_headers.h"
+#include "webui_asset_cache.h"
 #include "secure_utils.h"
 #include "log_manager.h"
 #include "reset_info.h"
@@ -73,22 +74,20 @@ static const char *TAG = "WebUI";
 // Safe cJSON number accessor: returns the integer value only when the item
 // exists and is actually a number. Prevents undefined behaviour when the
 // frontend sends an unexpected type.
-#define EMBED_HANDLER(_uri, _resource, _contentType, _contentEncoding) \
-    extern const char _resource[] asm("_binary_" #_resource "_start"); \
-    extern const size_t _resource##_length asm(#_resource "_length");  \
-    esp_err_t _resource##_handler_func(httpd_req_t *req)               \
-    {                                                                  \
-        add_security_headers(req);                                     \
-        httpd_resp_set_type(req, _contentType);                        \
-        httpd_resp_set_hdr(req, "Content-Encoding", _contentEncoding); \
-        httpd_resp_send(req, _resource, _resource##_length);           \
-        return ESP_OK;                                                 \
-    };                                                                 \
-    httpd_uri_t _resource##_handler = {                                \
-        .uri = _uri,                                                   \
-        .method = HTTP_GET,                                            \
-        .handler = _resource##_handler_func,                           \
-        .user_ctx = NULL};
+#define EMBED_HANDLER(_uri, _resource, _contentType, _contentEncoding)                             \
+    extern const char _resource[] asm("_binary_" #_resource "_start");                             \
+    extern const size_t _resource##_length asm(#_resource "_length");                              \
+    esp_err_t _resource##_handler_func(httpd_req_t *req)                                           \
+    {                                                                                              \
+        add_security_headers(req);                                                                 \
+        httpd_resp_set_type(req, _contentType);                                                    \
+        httpd_resp_set_hdr(req, "Content-Encoding", _contentEncoding);                             \
+        add_asset_cache_headers(req, strchr(_uri, '*') != NULL);                                   \
+        httpd_resp_send(req, _resource, _resource##_length);                                       \
+        return ESP_OK;                                                                             \
+    };                                                                                             \
+    httpd_uri_t _resource##_handler = {                                                            \
+        .uri = _uri, .method = HTTP_GET, .handler = _resource##_handler_func, .user_ctx = NULL};
 
 EMBED_HANDLER("/*", index_html_gz, "text/html", "gzip")
 EMBED_HANDLER("/main.js", main_js_gz, "application/javascript", "gzip")
