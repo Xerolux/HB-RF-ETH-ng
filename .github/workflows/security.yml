@@ -88,6 +88,10 @@ jobs:
           touch webui/dist/main.css.gz
           touch webui/dist/main.js.gz
           touch webui/dist/favicon.ico.gz
+          mkdir -p webui/dist/locales
+          touch webui/dist/locales/de.js.gz
+          touch webui/dist/locales/fr.js.gz
+          touch webui/dist/locales/it.js.gz
           . "$HOME/esp-idf/export.sh"
           export IDF_TARGET=esp32
           export SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.hb-rf-eth-ng"

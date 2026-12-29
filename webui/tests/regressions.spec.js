@@ -276,8 +276,12 @@ test('language picker exposes only supported locales and migrates a retired sele
   await page.addInitScript(() => localStorage.setItem('locale', 'es'))
   await page.goto(`${BASE_URL}/`)
 
+  // The migration is written once the language is loaded, which is now an
+  // asynchronous step before the app mounts.
+  await expect.poll(async () => (
+    ['de', 'en', 'fr', 'it'].includes(await page.evaluate(() => localStorage.getItem('locale')))
+  )).toBe(true)
   const storedLocale = await page.evaluate(() => localStorage.getItem('locale'))
-  expect(['de', 'en', 'fr', 'it']).toContain(storedLocale)
   expect(storedLocale).not.toBe('es')
 
   await page.locator('.locale-picker .utility-row').click()
@@ -954,6 +958,59 @@ test('Raw-UART receive path avoids per-packet heap churn for ordinary frames', a
   expect(source).toContain('unsigned char small_data[256]')
   expect(source).toContain('if (length > sizeof(small_data))')
   expect(source).toContain('if (!heap_data.value)')
+})
+
+test('the stored language is fetched from the device as its own file before the first render', async ({ page }) => {
+  // Only English is inside main.js; every other language is a file under
+  // /locales/ that the WebUI loads on demand (firmware >= 2.4.8). It has to
+  // be there before the app mounts, or the interface comes up in English.
+  const localeRequests = []
+  // Only the device's own files, not Vite's source modules under /src/locales/.
+  const isLocaleFile = url => new URL(url).pathname.startsWith('/locales/')
+  await page.route(isLocaleFile, async route => {
+    localeRequests.push(new URL(route.request().url()).pathname)
+    await route.continue()
+  })
+  await page.addInitScript(() => localStorage.setItem('locale', 'de'))
+
+  await page.goto(`${BASE_URL}/about`)
+  await expect(page.locator('.hero-title')).toHaveText('Über')
+
+  expect(localeRequests).toEqual(['/locales/de.js'])
+  // English comes from the bundle: no second file.
+  await page.locator('.locale-picker .utility-row').click()
+  await page.locator('.locale-picker .locale-menu-item', { hasText: 'English' }).click()
+  await expect(page.locator('.hero-title')).toHaveText('About')
+  expect(localeRequests).toEqual(['/locales/de.js'])
+
+  // Back to German: served from memory now, not from the device again.
+  await page.locator('.locale-picker .utility-row').click()
+  await page.locator('.locale-picker .locale-menu-item', { hasText: 'Deutsch' }).click()
+  await expect(page.locator('.hero-title')).toHaveText('Über')
+  expect(localeRequests).toEqual(['/locales/de.js'])
+})
+
+test('a language file the device does not deliver falls back to English', async ({ page }) => {
+  await page.route('**/locales/de.js**', route => route.abort())
+  await page.addInitScript(() => localStorage.setItem('locale', 'de'))
+
+  await page.goto(`${BASE_URL}/about`)
+  await expect(page.locator('.hero-title')).toHaveText('About')
+  // Remembered, so the next load does not repeat the failed request.
+  expect(await page.evaluate(() => localStorage.getItem('locale'))).toBe('en')
+})
+
+test('a failed language switch keeps the current language', async ({ page }) => {
+  await page.route('**/locales/fr.js**', route => route.abort())
+
+  await page.goto(`${BASE_URL}/about`)
+  await expect(page.locator('.hero-title')).toHaveText('About')
+  await page.locator('.locale-picker .utility-row').click()
+  await page.locator('.locale-picker .locale-menu-item', { hasText: 'Français' }).click()
+
+  await expect(page.locator('.app-toast')).toBeVisible()
+  await expect(page.locator('.hero-title')).toHaveText('About')
+  expect(await page.evaluate(() => localStorage.getItem('locale'))).toBe('en')
 })
 
 test('project documentation advertises exactly the four shipped locales', async () => {
@@ -2221,6 +2278,39 @@ test('a logged request failure never prints the admin token', async ({ page }) =
   await page.waitForTimeout(1500)
 
   expect(await page.evaluate(() => window.__loggedAuthorizations)).toEqual([])
+})
+
+test('the header update poll stays silent in a hidden tab and catches up on return', async ({ page }) => {
+  // The header polls /api/update/status every 8 s on every page. A hidden tab
+  // cannot show the install chip, so polling there only loaded the ESP32 for
+  // nothing; the poll now skips the request and reads once when the tab is
+  // shown again.
+  let statusReads = 0
+  await mockUpdateCenter(page, { onUpdateStatus: async () => { statusReads++ } })
+  await page.addInitScript(() => {
+    // document.hidden is read-only on the instance; shadow it for this document.
+    window.__tabHidden = true
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__tabHidden })
+  })
+  await page.clock.install()
+
+  await page.goto(`${BASE_URL}/about`)
+  await page.getByRole('heading', { name: 'About' }).waitFor()
+
+  await page.clock.runFor('00:30')
+  expect(statusReads).toBe(0)
+
+  await page.evaluate(() => {
+    window.__tabHidden = false
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect.poll(() => statusReads).toBe(1)
+
+  // Visible again: the next 8 s tick polls like before. One tick at a time,
+  // because the status search folds a tick that lands while the previous
+  // request is still in flight into that request.
+  await page.clock.runFor('00:08')
+  await expect.poll(() => statusReads).toBeGreaterThanOrEqual(2)
 })
 
 test('the login error banner can be dismissed', async ({ page }) => {

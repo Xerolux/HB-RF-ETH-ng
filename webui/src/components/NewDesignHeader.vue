@@ -226,6 +226,7 @@ import { useI18n } from 'vue-i18n'
 import axios from 'axios'
 import { useLoginStore, useThemeStore, useSysInfoStore, useUiStore, useSettingsStore, useRestartUiStore, FLASH_PAUSE_SECONDS } from '../stores.js'
 import { availableLocales } from '../locales/index.js'
+import { changeLocale as switchLocale } from '../i18n.js'
 import { useHeaderNavigation } from '../composables/useHeaderNavigation.js'
 import { safeLocal } from '../composables/useSafeStorage'
 import { setBodyScrollLock } from '../composables/useBodyScrollLock'
@@ -267,6 +268,7 @@ const currentTime = computed(() => now.value.toLocaleTimeString([], { hour: '2-d
 // only has to catch installs that started elsewhere, so 8 s is enough.
 const { updateStatus: headerUpdateStatus, loadUpdateStatus: loadHeaderUpdateStatus } = useUpdateSearch(t)
 let otaPollTimer = null
+let pollHeaderUpdateStatus = null
 const otaChip = computed(() => {
   const install = headerUpdateStatus.value?.install
   if (!install || !install.state || install.state === 'idle') return null
@@ -300,9 +302,15 @@ const closeMobileMenu = () => {
 
 useEscapeToClose(mobileMenuOpen, closeMobileMenu)
 
-const changeLocale = (newLocale) => {
-  locale.value = newLocale
+const changeLocale = async (newLocale) => {
   localeOpen.value = false
+  // The language file is fetched from the device on first use; keep the
+  // current language and say so when that fails instead of switching to
+  // a language with no messages.
+  if (!(await switchLocale(newLocale))) {
+    uiStore.pushToast({ type: 'error', title: t('common.error'), message: t('common.network.connectionError') })
+    return
+  }
   safeLocal.set('locale', newLocale)
 }
 
@@ -355,10 +363,15 @@ onMounted(async () => {
   if (loginStore.isLoggedIn) {
     // One fetch + slow poll; errors are silently ignored - a device reboot
     // (firmware install) must not spam the console from the header.
-    loadHeaderUpdateStatus().catch(() => {})
-    otaPollTimer = setInterval(() => {
+    // A hidden tab cannot show the chip, so it skips the request and catches
+    // up on return (same pattern as the sysinfo and diagnostics dashboards).
+    pollHeaderUpdateStatus = () => {
+      if (document.hidden) return
       loadHeaderUpdateStatus().catch(() => {})
-    }, 8000)
+    }
+    pollHeaderUpdateStatus()
+    otaPollTimer = setInterval(pollHeaderUpdateStatus, 8000)
+    document.addEventListener('visibilitychange', pollHeaderUpdateStatus)
   }
 })
 
@@ -374,6 +387,9 @@ onUnmounted(() => {
   }
   if (otaPollTimer) {
     clearInterval(otaPollTimer)
+  }
+  if (pollHeaderUpdateStatus) {
+    document.removeEventListener('visibilitychange', pollHeaderUpdateStatus)
   }
 })
 </script>

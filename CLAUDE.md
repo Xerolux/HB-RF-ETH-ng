@@ -222,6 +222,8 @@ The firmware runs on FreeRTOS with separate tasks per subsystem. Key source file
 - Thread safety: mutexes (`SemaphoreHandle_t`) are used wherever data is shared across FreeRTOS tasks. The monitoring/MQTT subsystem was specifically refactored for thread-safety.
 - HTTP handler functions follow the pattern `esp_err_t <name>_handler_func(httpd_req_t *req)`, registered via a matching `httpd_uri_t` struct. They live in `webui.cpp`, `webui_backup.cpp` or `webui_ota.cpp`; every route is registered from `WebUI::start()` in `webui.cpp`, so a handler defined outside it needs an `extern httpd_uri_t` entry in `webui_internal.h`.
 - **Register routes only inside `WebUI::start()`, before `webui_route_gate_release()`.** ESP-IDF's `httpd_register_uri_handler()` publishes a handler slot before initialising it; a route added while sessions are being served can crash request dispatch with a `LoadProhibited` in `httpd_uri_match_wildcard` (issue #491). The gate holds sessions until the boot-time registrations are complete — it does not protect later registrations.
+- **Static WebUI assets set `Cache-Control` only through `add_asset_cache_headers()`** (`include/webui_asset_cache.h`): a URL carrying the build's content hash (`?v=<sha256-8>`) is cacheable for good, everything else — above all the `/*` shell that carries the hashes — is `no-store`. Never hand-write a `Cache-Control` for `/main.js`, `/main.css` or the icons.
+- **Stream files from SPIFFS with `httpd_resp_send_chunk()`**, not `httpd_resp_send()`: the latter writes a `Content-Length` header from the block it is handed, so a body split over several calls can only go out chunked.
 - Settings persistence uses `settings.cpp` — avoid direct NVS calls elsewhere.
 - **`vTaskDelay(pdMS_TO_TICKS(ms))` overflows for large `ms` values.** `pdMS_TO_TICKS` multiplies `ms * configTICK_RATE_HZ` in 32-bit `TickType_t` arithmetic before dividing by 1000; a 24h value (86,400,000 ms) overflows `uint32_t` and silently wraps to a much shorter delay. For long delays, loop in smaller chunks (e.g. N × 1h) instead of passing the full duration directly.
 - Any code performing an outbound TLS/HTTPS request should serialize via `g_net_fetch_mutex` (declared in `monitoring.h`) — see `events.cpp` for the pattern.
@@ -266,7 +268,7 @@ full normative spec.
 | `change-password.vue` | Password change form |
 | `header.vue` | Navigation header component |
 | `components/` | Reusable UI components |
-| `locales/` | i18n translation files (vue-i18n) |
+| `locales/` | i18n translation files (vue-i18n). `en.js` is bundled in `main.js` as the fallback; the languages in `lazy.config.mjs` are built as separate files (`/locales/<code>.js`), served by firmware routes and loaded on demand through `loadLocale()` in `locales/index.js` |
 | `styles/` | Custom CSS overrides |
 
 ### WebUI Key Dependencies (see `webui/package.json` for exact versions)
@@ -480,6 +482,12 @@ chore: bump ESP-IDF to 6.0.2
 3. Expose via REST API in `main/webui.cpp`
 4. Add UI control in `webui/src/settings.vue`
 5. Add i18n label in `webui/src/locales/`
+
+### Adding a Language
+
+1. Add `webui/src/locales/<code>.js` with the full key set of `en.js` and list it in `locales/index.js` (`availableLocales`) and `locales/lazy.config.mjs` (`LAZY_LOCALES`) — not in `messages`, a static import would put it back into `main.js`.
+2. Add one firmware route per language: `EMBED_HANDLER("/locales/<code>.js", …)` and its registration ahead of the SPA catch-all in `main/webui.cpp`, the matching `AssetSpec` in `main/webui_storage.cpp` and the `foreach` list in `main/CMakeLists.txt`. A language without that route loads nowhere on a device.
+3. Raise `minFirmwareVersion` to the first firmware that serves the route (API number stays — it is a compatible addition).
 
 ### Modifying the Monitoring System
 

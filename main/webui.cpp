@@ -48,6 +48,7 @@
 #include "event_journal.h"
 #include "rate_limiter.h"
 #include "security_headers.h"
+#include "webui_asset_cache.h"
 #include "secure_utils.h"
 #include "log_manager.h"
 #include "reset_info.h"
@@ -73,22 +74,20 @@ static const char *TAG = "WebUI";
 // Safe cJSON number accessor: returns the integer value only when the item
 // exists and is actually a number. Prevents undefined behaviour when the
 // frontend sends an unexpected type.
-#define EMBED_HANDLER(_uri, _resource, _contentType, _contentEncoding) \
-    extern const char _resource[] asm("_binary_" #_resource "_start"); \
-    extern const size_t _resource##_length asm(#_resource "_length");  \
-    esp_err_t _resource##_handler_func(httpd_req_t *req)               \
-    {                                                                  \
-        add_security_headers(req);                                     \
-        httpd_resp_set_type(req, _contentType);                        \
-        httpd_resp_set_hdr(req, "Content-Encoding", _contentEncoding); \
-        httpd_resp_send(req, _resource, _resource##_length);           \
-        return ESP_OK;                                                 \
-    };                                                                 \
-    httpd_uri_t _resource##_handler = {                                \
-        .uri = _uri,                                                   \
-        .method = HTTP_GET,                                            \
-        .handler = _resource##_handler_func,                           \
-        .user_ctx = NULL};
+#define EMBED_HANDLER(_uri, _resource, _contentType, _contentEncoding)                             \
+    extern const char _resource[] asm("_binary_" #_resource "_start");                             \
+    extern const size_t _resource##_length asm(#_resource "_length");                              \
+    esp_err_t _resource##_handler_func(httpd_req_t *req)                                           \
+    {                                                                                              \
+        add_security_headers(req);                                                                 \
+        httpd_resp_set_type(req, _contentType);                                                    \
+        httpd_resp_set_hdr(req, "Content-Encoding", _contentEncoding);                             \
+        add_asset_cache_headers(req, strchr(_uri, '*') != NULL);                                   \
+        httpd_resp_send(req, _resource, _resource##_length);                                       \
+        return ESP_OK;                                                                             \
+    };                                                                                             \
+    httpd_uri_t _resource##_handler = {                                                            \
+        .uri = _uri, .method = HTTP_GET, .handler = _resource##_handler_func, .user_ctx = NULL};
 
 EMBED_HANDLER("/*", index_html_gz, "text/html", "gzip")
 EMBED_HANDLER("/main.js", main_js_gz, "application/javascript", "gzip")
@@ -101,6 +100,13 @@ EMBED_HANDLER("/favicon.ico", favicon_ico_gz, "image/x-icon", "gzip")
 // copies saves ~188 KB of flash on the memory-constrained WROOM-32.
 EMBED_HANDLER("/manifest.webmanifest", manifest_webmanifest_gz, "application/manifest+json", "gzip")
 EMBED_HANDLER("/icon-256.png", icon_256_png_gz, "image/png", "gzip")
+// Language files the WebUI fetches on demand (webui/src/locales/lazy.config.mjs).
+// One fixed route per language - a wildcard would have to map an arbitrary URL
+// onto a SPIFFS path - each registered ahead of the SPA catch-all below, like
+// the other assets. English is part of main.js and has no file.
+EMBED_HANDLER("/locales/de.js", locales_de_js_gz, "application/javascript", "gzip")
+EMBED_HANDLER("/locales/fr.js", locales_fr_js_gz, "application/javascript", "gzip")
+EMBED_HANDLER("/locales/it.js", locales_it_js_gz, "application/javascript", "gzip")
 
 // Legacy /esp/* paths (system.htm, firmware.htm, ...) belonged to the original
 // HB-RF-ETH firmware and are still requested by old browser tabs and by CCU
@@ -2260,8 +2266,9 @@ void WebUI::start()
     config.lru_purge_enable = true;
     // Reserve capacity for modular diagnostics/theme APIs, the update-config
     // handlers, the two /api/webui storage endpoints (registered on the first
-    // wrapped call) and the legacy /esp/* redirect pair. Count before raising
-    // anything else: WebUI::start() registers 50 routes in total.
+    // wrapped call), the legacy /esp/* redirect pair and the three language
+    // files. Count before raising anything else: WebUI::start() registers 53
+    // routes in total.
     config.max_uri_handlers = 56;
     config.uri_match_fn = httpd_uri_match_wildcard;
     config.close_fn = log_stream_close_socket;
@@ -2335,6 +2342,10 @@ void WebUI::start()
         // PWA assets
         httpd_register_uri_handler(_httpd_handle, &manifest_webmanifest_gz_handler);
         httpd_register_uri_handler(_httpd_handle, &icon_256_png_gz_handler);
+        // Language files (fetched on demand by the WebUI)
+        httpd_register_uri_handler(_httpd_handle, &locales_de_js_gz_handler);
+        httpd_register_uri_handler(_httpd_handle, &locales_fr_js_gz_handler);
+        httpd_register_uri_handler(_httpd_handle, &locales_it_js_gz_handler);
         // Legacy /esp/* redirect — must be registered before the SPA
         // catch-all below, otherwise "/*" would swallow it.
         httpd_register_uri_handler(_httpd_handle, &legacy_esp_redirect_get_handler);

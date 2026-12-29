@@ -65,6 +65,15 @@ jobs:
             -o build/host-tests/test_webui_route_gate
           timeout 30 build/host-tests/test_webui_route_gate
 
+      - name: Test WebUI asset cache headers
+        run: |
+          mkdir -p build/host-tests
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror \
+            -Itest/host/httpd_stubs -Itest/host/stubs -Iinclude \
+            test/host/test_webui_asset_cache.cpp \
+            -o build/host-tests/test_webui_asset_cache
+          build/host-tests/test_webui_asset_cache
+
       - name: Stress native 32-bit metrics counters
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread \

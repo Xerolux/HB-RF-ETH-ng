@@ -20,6 +20,27 @@ except NameError:
 
 PARTITION_SIZE = 0x50000
 SPIFFS_HEADROOM = 24 * 1024
+LAZY_LOCALE_CONFIG = Path("webui/src/locales/lazy.config.mjs")
+
+
+def lazy_locales() -> list[str]:
+    """The languages built as files of their own, from the list the build uses.
+
+    The same constant drives vite.config.mjs (entry points) and the WebUI at
+    runtime (which file to fetch), so the image must not carry a second copy
+    of it that could drift.
+    """
+    match = re.search(
+        r"LAZY_LOCALES\s*=\s*\[([^\]]*)\]",
+        LAZY_LOCALE_CONFIG.read_text(encoding="utf-8"),
+    )
+    codes = re.findall(r"['\"]([a-z]{2})['\"]", match.group(1)) if match else []
+    if not codes:
+        raise RuntimeError(
+            f"No lazy locales found in {LAZY_LOCALE_CONFIG}; the WebUI build "
+            "and the WWW image would disagree on which language files exist"
+        )
+    return codes
 
 
 def semver(value: str) -> tuple[int, int, int, int, tuple[tuple[int, object], ...]]:
@@ -93,21 +114,27 @@ def build_spiffs_source(dist_dir: Path) -> None:
         shutil.rmtree(image_dir)
     image_dir.mkdir(parents=True)
 
+    locales = lazy_locales()
     assets = [
         "index.html.gz",
         "main.js.gz",
         "main.css.gz",
     ]
+    locale_assets = [f"locales/{code}.js.gz" for code in locales]
 
-    missing = [name for name in assets if not (dist_dir / name).is_file()]
+    missing = [
+        name for name in assets + locale_assets if not (dist_dir / name).is_file()
+    ]
     if missing:
         raise RuntimeError(
             "Cannot build standalone New Design image; missing: "
             + ", ".join(missing)
         )
 
-    for name in assets:
-        shutil.copy2(dist_dir / name, image_dir / name)
+    for name in assets + locale_assets:
+        target = image_dir / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(dist_dir / name, target)
 
     version, api_version, minimum_firmware = load_release_metadata()
 
@@ -118,34 +145,46 @@ def build_spiffs_source(dist_dir: Path) -> None:
         "version": version,
         "apiVersion": api_version,
         "minFirmwareVersion": minimum_firmware,
-        "assets": assets,
+        "assets": assets + locale_assets,
         "encodings": {
             "index.html": "gzip",
             "main.js": "gzip",
             "main.css": "gzip",
+            **{f"locales/{code}.js": "gzip" for code in locales},
         },
+        # Languages that are not inside main.js: the WebUI fetches the one
+        # it needs from /locales/<code>.js on the device. The firmware serves
+        # these routes from 2.4.8 on, hence minFirmwareVersion.
+        "locales": locales,
         "embeddedFallbackAssets": [
             "favicon.ico.gz",
             "manifest.webmanifest.gz",
             "icon-256.png.gz",
-        ],
+        ]
+        + locale_assets,
     }
     (image_dir / "webui-manifest.json").write_text(
         json.dumps(manifest, separators=(",", ":"), sort_keys=True) + "\n",
         encoding="utf-8",
     )
 
-    files = sorted(path for path in image_dir.iterdir() if path.is_file())
+    files = sorted(path for path in image_dir.rglob("*") if path.is_file())
     total_size = sum(path.stat().st_size for path in files)
     maximum_payload = PARTITION_SIZE - SPIFFS_HEADROOM
     if total_size > maximum_payload:
-        details = ", ".join(f"{path.name}={path.stat().st_size}" for path in files)
+        details = ", ".join(
+            f"{path.relative_to(image_dir).as_posix()}={path.stat().st_size}"
+            for path in files
+        )
         raise RuntimeError(
             f"New Design payload uses {total_size} bytes; maximum with SPIFFS "
             f"headroom is {maximum_payload} bytes ({details})"
         )
 
-    details = ", ".join(f"{path.name}={path.stat().st_size}" for path in files)
+    details = ", ".join(
+        f"{path.relative_to(image_dir).as_posix()}={path.stat().st_size}"
+        for path in files
+    )
     print(
         f"Prepared standalone New Design image: version {version}, API "
         f"{api_version}, firmware >= {minimum_firmware}, "
@@ -204,6 +243,16 @@ def prepare_embedded_assets(dist_dir: Path) -> None:
             raise RuntimeError(f"webui/dist/{filename} is missing")
         gzip_file(source, dist_dir / f"{filename}.gz")
         print(f"Created {filename}.gz")
+
+    # One gzipped file per lazy language, next to the bundle the firmware
+    # embeds: the device serves a language from flash when the SPIFFS image
+    # does not carry it (an image uploaded before this build).
+    for code in lazy_locales():
+        source = dist_dir / "locales" / f"{code}.js"
+        if not source.is_file():
+            raise RuntimeError(f"webui/dist/locales/{code}.js is missing")
+        gzip_file(source, source.with_name(f"{code}.js.gz"))
+        print(f"Created locales/{code}.js.gz")
 
     favicon_source = Path("webui/favicon.ico")
     favicon_target = dist_dir / "favicon.ico"

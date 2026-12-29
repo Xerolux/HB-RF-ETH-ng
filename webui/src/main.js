@@ -59,23 +59,7 @@ const router = createRouter({
 })
 
 // Create I18n instance
-import { createI18n } from 'vue-i18n'
-import { messages, getBrowserLocale } from './locales/index.js'
-
-const requestedLocale = localStorage.getItem('locale')
-const storedLocale = requestedLocale && Object.hasOwn(messages, requestedLocale)
-  ? requestedLocale
-  : getBrowserLocale()
-if (requestedLocale && requestedLocale !== storedLocale) {
-  localStorage.setItem('locale', storedLocale)
-}
-
-const i18n = createI18n({
-  legacy: false,
-  locale: storedLocale,
-  fallbackLocale: 'en',
-  messages: messages
-})
+import { i18n, initialLocale, changeLocale } from './i18n.js'
 
 const translate = (key, params) => i18n.global.t(key, params)
 
@@ -266,4 +250,18 @@ if (import.meta.hot) {
   })
 }
 
-app.mount('#app')
+const startApp = async () => {
+  // The language to come up in may live in its own file: have it before the
+  // first render, so the interface never shows English first. When the device
+  // does not deliver the file, continue in English and remember that, so the
+  // next load does not repeat the failed request.
+  if (!(await changeLocale(initialLocale))) {
+    localStorage.setItem('locale', 'en')
+  } else if (localStorage.getItem('locale') !== initialLocale) {
+    // A stored choice that is no longer shipped, or the browser language:
+    // persist what the interface actually came up in.
+    localStorage.setItem('locale', initialLocale)
+  }
+  app.mount('#app')
+}
+startApp()

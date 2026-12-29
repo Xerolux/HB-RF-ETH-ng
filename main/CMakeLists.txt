@@ -70,6 +70,13 @@ target_add_binary_data(${COMPONENT_TARGET} "../webui/dist/favicon.ico.gz" BINARY
 # Gzipped by rename_webui_files.py.
 target_add_binary_data(${COMPONENT_TARGET} "../webui/dist/manifest.webmanifest.gz" BINARY)
 target_add_binary_data(${COMPONENT_TARGET} "../webui/dist/icon-256.png.gz" BINARY)
+# Language files the WebUI fetches on demand (webui/src/locales/lazy.config.mjs
+# lists them; rename_webui_files.py gzips them). The symbol names are fixed so
+# the EMBED_HANDLER declarations in webui.cpp do not depend on the file names.
+foreach(locale IN ITEMS de fr it)
+    target_add_binary_data(${COMPONENT_TARGET} "../webui/dist/locales/${locale}.js.gz" BINARY
+                           RENAME_TO locales_${locale}_js_gz)
+endforeach()
 # Build the raw WWW image from the gzip-compressed New Design shell.
 # Optional PWA/icon assets stay embedded and are served through the fallback
 # handlers, preserving functionality while fitting the existing 320 KiB SPIFFS.

@@ -59,10 +59,25 @@ if (english) {
   }
 }
 
-const main = fs.readFileSync(path.join(sourceDir, 'main.js'), 'utf8')
+const i18n = fs.readFileSync(path.join(sourceDir, 'i18n.js'), 'utf8')
 const index = fs.readFileSync(path.join(localeDir, 'index.js'), 'utf8')
-if (!/fallbackLocale\s*:\s*['"]en['"]/.test(main)) fail('Vue-I18n fallbackLocale must be en')
+if (!/fallbackLocale\s*:\s*['"]en['"]/.test(i18n)) fail('Vue-I18n fallbackLocale must be en')
 if (!/Default to German[\s\S]*return\s+['"]de['"]/.test(index)) fail('Unknown browser locales must default to German')
+
+// The languages in lazy.config.mjs are separate files the WebUI fetches on
+// demand; a static import here would put them back into main.js and undo the
+// bundle reduction without any test noticing.
+const lazyConfig = fs.readFileSync(path.join(localeDir, 'lazy.config.mjs'), 'utf8')
+const lazyMatch = /LAZY_LOCALES\s*=\s*\[([^\]]*)\]/.exec(lazyConfig)
+const lazyLocales = lazyMatch ? [...lazyMatch[1].matchAll(/['"]([a-z]{2})['"]/g)].map(match => match[1]) : []
+if (lazyLocales.length === 0) fail('lazy.config.mjs lists no languages')
+for (const code of lazyLocales) {
+  if (!localeFiles.includes(`${code}.js`)) fail(`lazy.config.mjs lists ${code}, but ${code}.js does not exist`)
+}
+const staticImports = [...index.matchAll(/^import\s+\w+\s+from\s+['"]\.\/([a-z]{2})\.js['"]/gm)].map(match => match[1])
+for (const code of staticImports) {
+  if (lazyLocales.includes(code)) fail(`${code}.js is imported statically in locales/index.js although it is a lazy language`)
+}
 
 if (failed) process.exit(1)
 console.log(`Translation check passed: ${used.size} used keys, ${english.size} English keys, ${localeFiles.length} locales.`)
