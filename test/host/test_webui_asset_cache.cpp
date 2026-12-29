@@ -97,22 +97,28 @@ int main()
     // Other query parameters next to a valid hash do not matter.
     expect_cached("/main.js?x=1&v=8975907f");
     expect_cached("/main.js?v=8975907f&x=1");
+    // The language files carry the WebUI version instead of a hash
+    // (locales/index.js): plain and with a prerelease label.
+    expect_cached("/locales/de.js?v=1.2.4");
+    expect_cached("/locales/fr.js?v=2.0.0-Beta.1");
+    expect_cached("/locales/it.js?v=1.2.4");
 
     // Unversioned: the icon path inside manifest.webmanifest, old bookmarks.
     expect_no_store("/main.js");
     expect_no_store("/main.css");
     expect_no_store("/icon-256.png");
-    // Not a content hash.
+    expect_no_store("/locales/de.js");
+    // Empty, or characters neither a hash nor a version number contains.
     expect_no_store("/main.js?v=");
-    expect_no_store("/main.js?v=zzzzzzzz");
-    expect_no_store("/main.js?v=8975907g");
-    expect_no_store("/main.js?v=8975907f.js");
+    expect_no_store("/main.js?v=../etc/passwd");
+    expect_no_store("/main.js?v=8975907f%20");
+    expect_no_store("/main.js?v=a/b");
     expect_no_store("/main.js?version=8975907f");
     expect_no_store("/main.js?x=1");
     // Over-long query or value: the IDF helpers report an error rather than
     // a truncated value, and an error must mean no-store.
-    expect_no_store("/main.js?v=0123456789abcdef0");
-    expect_no_store("/main.js?v=8975907f&some=very=long=other=query");
+    expect_no_store("/main.js?v=012345678901234567890123456789012");
+    expect_no_store("/main.js?v=8975907f&some=very=long=other=query&pad=1");
 
     // The HTML shell is never cached, whatever the URL looks like: it is the
     // document that carries the hashes and must be re-read after every
@@ -122,9 +128,9 @@ int main()
     expect_no_store("/settings", true);
     expect_no_store("/monitoring?tab=x", true);
 
-    // The predicate on its own, including the exact fit of its query buffer.
+    // The predicate on its own, including the exact fit of its buffers.
     expect_versioned("/main.js?v=8975907f", true);
-    expect_versioned("/main.js?v=0123456789abcdef", true);
+    expect_versioned("/main.js?v=01234567890123456789012345678901", true);
     expect_versioned("/main.js", false);
     expect_versioned("/main.js?", false);
     expect_versioned("/main.js?x=8975907f", false);

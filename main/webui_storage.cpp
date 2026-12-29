@@ -569,8 +569,15 @@ constexpr AssetSpec ASSET_SPECS[] = {
     {"/main.js", BASE_PATH "/main.js.gz", "application/javascript", "gzip"},
     {"/main.css", BASE_PATH "/main.css.gz", "text/css", "gzip"},
     {"/favicon.ico", BASE_PATH "/favicon.ico.gz", "image/x-icon", "gzip"},
-    {"/manifest.webmanifest", BASE_PATH "/manifest.webmanifest.gz", "application/manifest+json", "gzip"},
+    {"/manifest.webmanifest", BASE_PATH "/manifest.webmanifest.gz", "application/manifest+json",
+     "gzip"},
     {"/icon-256.png", BASE_PATH "/icon-256.png.gz", "image/png", "gzip"},
+    // Language files, one per lazy language of the WebUI. An image from
+    // before these files exists is still valid; a missing file falls back to
+    // the embedded copy (wrapped_asset_handler).
+    {"/locales/de.js", BASE_PATH "/locales/de.js.gz", "application/javascript", "gzip"},
+    {"/locales/fr.js", BASE_PATH "/locales/fr.js.gz", "application/javascript", "gzip"},
+    {"/locales/it.js", BASE_PATH "/locales/it.js.gz", "application/javascript", "gzip"},
     {"/*", BASE_PATH "/index.html.gz", "text/html", "gzip"},
 };
 
@@ -592,7 +599,9 @@ struct WrappedRoute
     const AssetSpec *asset = nullptr;
 };
 
-WrappedRoute s_wrapped_routes[10];
+// One slot per wrapped asset and language file, the SPA shell and the
+// firmware upload route; a full table fails registration with ESP_ERR_NO_MEM.
+WrappedRoute s_wrapped_routes[12];
 
 WrappedRoute *allocate_route()
 {

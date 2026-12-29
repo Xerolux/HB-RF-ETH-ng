@@ -1,4 +1,6 @@
 from pathlib import Path
+import json
+import re
 import unittest
 
 
@@ -74,6 +76,62 @@ class WebuiAssetCachePolicyTest(unittest.TestCase):
                 content = self.read(workflow)
                 self.assertIn("test/host/test_webui_asset_cache.cpp", content)
                 self.assertIn("-Itest/host/httpd_stubs -Itest/host/stubs -Iinclude", content)
+
+    def lazy_locales(self) -> list[str]:
+        match = re.search(
+            r"LAZY_LOCALES\s*=\s*\[([^\]]*)\]", self.read("webui/src/locales/lazy.config.mjs")
+        )
+        codes = re.findall(r"['\"]([a-z]{2})['\"]", match.group(1)) if match else []
+        self.assertTrue(codes, "lazy.config.mjs lists no languages")
+        return codes
+
+    def test_every_lazy_language_has_a_route_an_embedded_copy_and_an_image_entry(self) -> None:
+        # A language that is not inside main.js only reaches the browser through
+        # a firmware route. Each of the three places below has to know it, or
+        # the WebUI switches to a language whose file is a 404 on the device.
+        codes = self.lazy_locales()
+        self.assertIn("de", codes)
+        self.assertNotIn("en", codes, "English is the fallback and ships inside main.js")
+
+        webui = self.read("main/webui.cpp")
+        storage = self.read("main/webui_storage.cpp")
+        cmake = self.read("main/CMakeLists.txt")
+        for code in codes:
+            with self.subTest(locale=code):
+                self.assertIn(f'EMBED_HANDLER("/locales/{code}.js", locales_{code}_js_gz,', webui)
+                self.assertIn(f"&locales_{code}_js_gz_handler)", webui)
+                # Ahead of the SPA catch-all, like every other asset.
+                self.assertLess(
+                    webui.index(f"&locales_{code}_js_gz_handler)"),
+                    webui.index("&index_html_gz_handler)"),
+                )
+                self.assertIn(
+                    f'{{"/locales/{code}.js", BASE_PATH "/locales/{code}.js.gz",', storage
+                )
+                self.assertIn("RENAME_TO locales_${locale}_js_gz", cmake)
+                listed = re.search(r"foreach\(locale IN ITEMS ([a-z ]+)\)", cmake)
+                self.assertEqual(listed.group(1).split() if listed else [], codes)
+
+        # The image script takes the list from the same file as the build.
+        rename = self.read("rename_webui_files.py")
+        self.assertIn('LAZY_LOCALE_CONFIG = Path("webui/src/locales/lazy.config.mjs")', rename)
+        self.assertIn('"locales": locales,', rename)
+
+    def test_webUI_requires_the_firmware_that_serves_the_language_files(self) -> None:
+        # The routes above exist from the firmware this change ships in; an
+        # older device answers 404 and the WebUI would come up in English.
+        compatibility = json.loads(self.read("webui/compatibility.json"))
+        minimum = compatibility["minFirmwareVersion"]
+        self.assertEqual(
+            minimum, "2.4.8", "the firmware that introduced /locales/<code>.js"
+        )
+        # Compatible addition: the API number did not move.
+        self.assertEqual(compatibility["apiVersion"], 1)
+        firmware = self.read("version.txt").strip()
+        self.assertLessEqual(
+            [int(part) for part in minimum.split(".")],
+            [int(part) for part in firmware.split("-")[0].split(".")],
+        )
 
 
 if __name__ == "__main__":

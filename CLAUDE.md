@@ -268,7 +268,7 @@ full normative spec.
 | `change-password.vue` | Password change form |
 | `header.vue` | Navigation header component |
 | `components/` | Reusable UI components |
-| `locales/` | i18n translation files (vue-i18n) |
+| `locales/` | i18n translation files (vue-i18n). `en.js` is bundled in `main.js` as the fallback; the languages in `lazy.config.mjs` are built as separate files (`/locales/<code>.js`), served by firmware routes and loaded on demand through `loadLocale()` in `locales/index.js` |
 | `styles/` | Custom CSS overrides |
 
 ### WebUI Key Dependencies (see `webui/package.json` for exact versions)
@@ -482,6 +482,12 @@ chore: bump ESP-IDF to 6.0.2
 3. Expose via REST API in `main/webui.cpp`
 4. Add UI control in `webui/src/settings.vue`
 5. Add i18n label in `webui/src/locales/`
+
+### Adding a Language
+
+1. Add `webui/src/locales/<code>.js` with the full key set of `en.js` and list it in `locales/index.js` (`availableLocales`) and `locales/lazy.config.mjs` (`LAZY_LOCALES`) — not in `messages`, a static import would put it back into `main.js`.
+2. Add one firmware route per language: `EMBED_HANDLER("/locales/<code>.js", …)` and its registration ahead of the SPA catch-all in `main/webui.cpp`, the matching `AssetSpec` in `main/webui_storage.cpp` and the `foreach` list in `main/CMakeLists.txt`. A language without that route loads nowhere on a device.
+3. Raise `minFirmwareVersion` to the first firmware that serves the route (API number stays — it is a compatible addition).
 
 ### Modifying the Monitoring System
 
