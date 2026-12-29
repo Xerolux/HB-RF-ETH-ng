@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.8] - 2026-12-29
+
 ### Upgrade notes
 
-- This firmware ships with WebUI 1.2.4, which needs firmware 2.4.8 or newer: its German, French and Italian translations are separate files served from `/locales/<code>.js`, a route older firmware does not have. The WebUI update manifests carry `minFirmwareVersion` 2.4.8, so an older device rejects that image and keeps its embedded interface.
+- Back up the gateway configuration before updating. Installing the firmware restarts the gateway and briefly interrupts the CCU connection. This release ships with WebUI 1.2.4, which needs firmware 2.4.8 or newer: its German, French and Italian translations are separate files served from `/locales/<code>.js`, a route older firmware does not have. The WebUI update manifests carry `minFirmwareVersion` 2.4.8, so an older device rejects that image and keeps its embedded interface.
 
 ### Changed
 
@@ -18,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - WebUI assets from the SPIFFS partition are streamed in 8 KiB blocks instead of 2 KiB.
 - The firmware is compiled with `-O2` instead of `-Os` (ESP-IDF "Optimize for performance"). The image grows by about 7 %, IRAM use is 63 %.
 - The header's update-status poll pauses while the browser tab is hidden and reads once when the tab is shown again.
+- Details: `docs/release-notes/firmware-2.4.8.md`
 
 ## [2.4.7] - 2026-12-23
 
