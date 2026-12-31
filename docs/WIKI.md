@@ -66,13 +66,10 @@ Die Firmware wurde kürzlich mit wichtigen neuen Funktionen und Verbesserungen a
 * Barrierefreiheits-Optimierungen (Accessibility, `aria-hidden` für dekorative Icons)
 
 ### Firmware Updates
+* Geplante Update-Suche nach Modus (`off`, `notify`, `auto_webui`, `auto_all`), Kanal (stable/beta), Intervall und Zeitfenster — siehe [Firmware Updates](#firmware-updates-1)
+* Online-Installation direkt aus dem GitHub-Release: automatisch im Zeitfenster, per Knopfdruck in der WebUI (*Updates*) oder über die nativen HA-Update-Entities für Firmware und WebUI
 * Manueller Upload einer lokalen `firmware_*.bin` mit Fortschrittsanzeige
-* Kein automatischer Hintergrund-Check und kein Download einer Firmware-URL
-  durch das Gerät; die Update-Suche läuft nur auf Knopfdruck („Suche nach
-  Updates" unter *System → Firmware/WebUI*) und ist rein informativ — sie
-  vergleicht Versionen und verlinkt das Release, installiert aber nichts
-* Keine Firmware-Installation über MQTT oder Home Assistant
-* Automatischer Neustart nach erfolgreichem Update
+* Automatischer Neustart nach erfolgreichem Firmware-Update
 * Robuste Fehlerbehandlung verhindert Panic bei fehlerhaften Updates
 * Werksreset per Taster oder über die WebUI
 * Migration von der Original-Firmware 1.3.x: deren WebUI-Upload aktiviert die
@@ -111,7 +108,8 @@ Die Firmware wurde kürzlich mit wichtigen neuen Funktionen und Verbesserungen a
   * **HA-Sensoren** für alle Systemmetriken (CPU, RAM, Temperatur, Spannung, Uptime)
   * **HA-Button** für den geschützten Neustart
   * **Versionsanzeige** für die installierte Firmware und WebUI
-  * Firmware-Installation und Werksreset bleiben aus Sicherheitsgründen WebUI-Aktionen
+  * **Native HA-Update-Entities** für Firmware und WebUI (Suche und Installation, seit v2.4.1 über die token-geschützte MQTT-Befehlsschicht — siehe *MQTT-API-Referenz*)
+  * Werksreset bleibt aus Sicherheitsgründen eine WebUI-Aktion (oder der Taster)
   * **TLS/mTLS Support** - Verschlüsselte Verbindungen und Client-Zertifikate
 * **Check_MK Agent**
   * Native Unterstützung für Check_MK/CheckMK Monitoring
@@ -182,8 +180,10 @@ Siehe Hilfe zum RPI-RF-MOD
 * Blinken abwechselnd mit grüner Power LED: System bootet
 * Schnelles Blinken der roten Status LED, grüne Power LED leuchtet nicht: Siehe Werksreset
 * Schnelles Blinken der roten Status LED, grüne Power LED leuchtet dauerhaft: Firmware Update wird eingespielt
-* Das frühere langsame Blinken für ein verfügbares Update wird nicht mehr
-  automatisch ausgelöst, weil das Gerät nicht nach Releases sucht
+* Ein Update, das nur *verfügbar* ist, wird nicht per LED angezeigt (weder im
+  Modus `notify` noch vor der automatischen Installation) — verfügbare Updates
+  zeigt die WebUI unter *Updates*, in Home Assistant die Update-Entities und die
+  Binary-Sensoren „… Update Available"
 * Dauerhaftes Leuchten der grünen Power LED: Sytem ist gestartet
 
 ## Installation per Web-Flasher (USB, im Browser)
@@ -232,25 +232,38 @@ direkten Cross-Origin-Download von Release-Assets im Browser).
 
 ## Firmware Updates
 Fertig kompilierte Firmware finden Sie unter
-[GitHub Releases](https://github.com/Xerolux/HB-RF-ETH-ng/releases). Das Gerät
-sucht nicht selbst nach Updates; über die Schaltfläche **Suche nach Updates**
-in der WebUI können Sie prüfen, ob eine neuere Version veröffentlicht wurde
-(rein informativ, es wird nichts automatisch geladen oder installiert). Eine
-Firmware wird ausschließlich als lokale Raw-`.bin`-Datei installiert:
+[GitHub Releases](https://github.com/Xerolux/HB-RF-ETH-ng/releases). Es gibt vier
+Wege zu einer neueren Version:
 
-**Per Webinterface (File Upload):**
-1. Herunterladen der passenden `firmware_*.bin` Datei aus dem Release
-2. In der WebUI zur Seite "Firmware Update" navigieren
-3. Die .bin Datei hochladen
-4. Update wird automatisch eingespielt und die Platine neu gestartet
-5. Warten, bis das Gerät neu gestartet und die WebUI wieder erreichbar ist
+| Weg | Was passiert | Eingestellt unter |
+|---|---|---|
+| **Automatisch** (`auto_webui` / `auto_all`) | Das Gerät sucht nach Zeitplan und installiert im konfigurierten Zeitfenster selbst — nur die WebUI oder Firmware (danach die WebUI) | WebUI *Updates* bzw. HA: `update_mode`, `update_channel`, `update_interval_hours`, `update_window_start`/`update_window_length`, `update_idle_only` |
+| **Nur melden** (`notify`) | Suche nach Zeitplan; ein verfügbares Update wird in HA gemeldet (Update-Entities, Binary-Sensoren), installiert aber nichts | wie oben |
+| **Manuell online** | **Suche nach Updates**, dann **Installieren** bei Firmware oder WebUI — in der WebUI (*Updates*) oder über die HA-Update-Entities | – |
+| **Manuell per Datei** | Upload einer lokalen Raw-`.bin` | WebUI *Updates* → Firmware-Datei; ohne WebUI per Rescue-Skript (nächster Abschnitt) |
+
+**Standardverhalten:** Auf Bestandsgeräten ist der Modus nach einem Upgrade `off`
+— das Gerät sucht und lädt nichts von selbst. Ein fabrikneues Gerät startet mit
+`notify`. Die erste Suche erfolgt 10 Minuten plus ein zufälliger Streuwinkel
+(0–59 min, gerätespezifisch) nach dem Boot; fehlgeschlagene Suchen werden mit
+1 h → 2 h → 4 h zurückgestellt, übersprungene Zyklen (etwa bei beschäftigter CCU
+mit `update_idle_only`) zählen nicht als Fehler. Kanal ist `stable` oder `beta`.
+
+**Bei der Installation:**
+- Das Gerät lädt das Image aus dem Release und prüft es gegen das Manifest
+  (SHA-256); bei Fehlern wird die OTA-Operation abgebrochen
+- Ein Firmware-Update endet in einem Neustart, die CCU verbindet sich danach neu;
+  die rote Status-LED blinkt während des Einspielens schnell. Ein WebUI-Update
+  wird ohne Neustart neu eingebunden
+- Der Fortschritt ist in der WebUI und in den HA-Update-Entities sichtbar
+  (`in_progress`, Download-Anteil in Prozent)
 
 **Sicherheitshinweise:**
-- Die Standard-Authentifizierung schützt Firmware-Updates ausreichend
-- Die Firmware validiert alle Updates vor der Installation
-- Bei fehlerhaften Updates wird die OTA-Operation korrekt abgebrochen
-- URL-Download, automatische Hintergrund-Suche und MQTT/Home-Assistant-OTA
-  sind entfernt; die manuelle Suche vergleicht ausschließlich Versionen
+- Die WebUI-Authentifizierung schützt Firmware-Updates ausreichend
+- Per MQTT/HA erfordert jede Installation das Command-Token, sofern eines gesetzt
+  ist (siehe [MQTT-API-Referenz](#mqtt-api-referenz))
+- Werksreset ist bewusst **nicht** per MQTT/HA möglich — nur WebUI, `/recovery`
+  oder Taster
 
 ## Notfall-Wiederherstellung (Rescue Script)
 Sollte die WebUI nicht mehr erreichbar sein, aber die Platine noch im Netzwerk antworten (Ping), kann die Firmware über das mitgelieferte Python-Script `test_ota_function.py` neu installiert werden.
@@ -361,7 +374,9 @@ avahi-browse -rt _hb-rf-eth._tcp
 ## MQTT-API-Referenz
 
 Diese Sektion listet **alle** vom Gerät gepublishden bzw. abonnierten MQTT-Topics
-auf. Generiert aus `main/mqtt_handler.cpp` (Stand v2.2.0-Beta.7).
+auf. Status- und Event-Topics: `main/mqtt_handler.cpp`; Befehle und HA-Discovery
+der steuerbaren Einstellungen: `main/mqtt_commands.cpp` (Stage 1, seit v2.4.1).
+Stand: v2.4.8.
 
 ### Topic-Struktur Überblick
 
@@ -463,8 +478,8 @@ Das Gerät abonniert `<prefix>/command/#` (QoS 1) **nur**, wenn `commandEnabled`
 ODER `haDiscoveryEnabled` aktiv ist. Ohne diese Flags wird kein Kommando
 angenommen – auch nicht mit korrektem Token.
 
-Stage-1 „Alles per Home Assistant": Neben dem Neustart sind seit v2.4.0 alle
-routinekonfigurationen und Update-Aktionen per MQTT steuerbar. Ziel ist, dass
+Stage-1 „Alles per Home Assistant": Neben dem Neustart sind seit v2.4.1 alle
+Routinekonfigurationen und Update-Aktionen per MQTT steuerbar. Ziel ist, dass
 die WebUI nach der Ersteinrichtung (IP, Passwort, Broker) für den Alltag nicht
 mehr gebraucht wird.
 
@@ -767,11 +782,14 @@ cards:
 ### Sicherheitshinweise
 
 - Die HA-Integration ist standardmäßig **DEAKTIVIERT** und muss explizit aktiviert werden
-- Der einzige MQTT-Befehl `Restart` ist nur dann möglich, wenn
-  `commandEnabled` aktiv ist (Standard: ja)
-- Optional kann ein **Kommando-Token** gesetzt werden: jeder Kommando-Payload
-  muss dann exakt diesem Token entsprechen. Ohne Token gilt: jeder MQTT-Client
-  mit Publish-Rechten auf `<prefix>/command/#` kann das Gerät steuern
+- Alle MQTT-Kommandos — Neustart, Update-Aktionen und die Stage-1-Einstellungen
+  — erfordern `commandEnabled` (Standard: ja); ohne aktivierte Befehle announced
+  das Gerät auch keine Schreib-Entities (Buttons, Update-Entities, Schalter,
+  Zahlen, Auswahlen, Texte)
+- Optional kann ein **Kommando-Token** gesetzt werden: Aktions-Payloads müssen
+  dann Byte-genau dem Token entsprechen, Einstellungs-Kommandos tragen es im
+  JSON-Feld `token`. Ohne Token gilt: jeder MQTT-Client mit Publish-Rechten auf
+  `<prefix>/command/#` kann das Gerät steuern
 - Bei gesetztem Token veröffentlicht das HA Discovery JSON den Token als
   `payload_press` – die Broker-ACL muss deshalb
   sicherstellen, dass nur das Gerät auf `homeassistant/#` publishen darf
